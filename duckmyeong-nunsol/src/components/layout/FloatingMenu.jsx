@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Box, Button, IconButton, Paper, Popover, Typography, useMediaQuery } from '@mui/material'
-import ChatBubbleIcon from '@mui/icons-material/ChatBubble'
-import SupportAgentIcon from '@mui/icons-material/SupportAgent'
-import EditNoteIcon from '@mui/icons-material/EditNote'
+import { useNavigate } from 'react-router-dom'
+import { Badge, Box, Button, ButtonBase, Divider, IconButton, Paper, Popover, Typography, useMediaQuery } from '@mui/material'
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
+import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined'
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined'
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
+import kakaoTalkIcon from '../../assets/brand/kakaotalk.webp'
+import blogIcon from '../../assets/brand/blog.png'
+import channelTalkIcon from '../../assets/brand/channeltalk.png'
 import PhoneIcon from '@mui/icons-material/Phone'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
@@ -11,8 +16,26 @@ import HeadsetMicIcon from '@mui/icons-material/HeadsetMic'
 import CloseIcon from '@mui/icons-material/Close'
 import { COMPANY_INFO } from '../../constants/siteData'
 import useShop from '../../hooks/useShop'
+import useNavAction from '../../hooks/useNavAction'
 
 const SCROLL_SHOW_POSITION = 300
+
+// 업무기능: 쇼핑하면서 자주 쓰는 기능 바로가기 (상담 메뉴와 구분되도록 선 아이콘 + 글자)
+const WORK_MENUS = [
+  { id: 'cart', label: '장바구니', Icon: ShoppingCartOutlinedIcon },
+  { id: 'quote', label: '온라인견적', Icon: RequestQuoteOutlinedIcon },
+  { id: 'order', label: '주문/배송', Icon: LocalShippingOutlinedIcon },
+  { id: 'my', label: 'MY', Icon: AccountCircleOutlinedIcon },
+]
+
+// 묶음 제목 (업무기능 / 채널·상담)
+const GroupTitle = ({ children }) => (
+  <Typography
+    sx={{ fontSize: '0.6875rem', fontWeight: 700, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', lineHeight: 1.2 }}
+  >
+    {children}
+  </Typography>
+)
 
 // 본문(1360px) 양옆에 메뉴가 들어갈 여유가 있는 폭 (이보다 좁으면 상품 카드를 가리므로 접어 둠)
 const WIDE_SCREEN_QUERY = '(min-width:1540px)'
@@ -21,9 +44,10 @@ const WIDE_SCREEN_QUERY = '(min-width:1540px)'
 // hasPanel이 true인 메뉴는 누르면 안내 창이 열림
 const CONSULT_MENUS = [
   { id: 'phone', label: '전화', bgcolor: '#F26A1B', color: '#fff', Icon: PhoneIcon, hasPanel: true },
-  { id: 'kakao', label: '카카오톡', bgcolor: '#FEE500', color: '#3A1D1D', Icon: ChatBubbleIcon },
-  { id: 'channel', label: '채널톡', bgcolor: '#3D5AFE', color: '#fff', Icon: SupportAgentIcon },
-  { id: 'blog', label: '블로그', bgcolor: '#03C75A', color: '#fff', Icon: EditNoteIcon },
+  // image가 있으면 아이콘 대신 그 이미지로 동그라미를 채움 (카카오톡·채널톡·블로그 공식 아이콘)
+  { id: 'kakao', label: '카카오톡', bgcolor: '#FEE500', color: '#3A1D1D', image: kakaoTalkIcon },
+  { id: 'channel', label: '채널톡', bgcolor: '#6A4CFF', color: '#fff', image: channelTalkIcon },
+  { id: 'blog', label: '블로그', bgcolor: '#03C75A', color: '#fff', image: blogIcon },
   { id: 'account', label: '계좌', bgcolor: '#111111', color: '#fff', Icon: AccountBalanceIcon, hasPanel: true },
 ]
 
@@ -34,7 +58,19 @@ const FloatingMenu = () => {
   const [isTopButtonVisible, setIsTopButtonVisible] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [panel, setPanel] = useState({ id: null, anchorEl: null })
-  const { notify } = useShop()
+  const { notify, cartCount, quoteCount, openCart } = useShop()
+  const navigate = useNavigate()
+  const handleNavAction = useNavAction()
+
+  // 업무기능 메뉴 누르기: 좁은 화면에서는 동작 후 메뉴를 접어서 화면을 가리지 않게 함
+  const handleWorkMenu = (id) => {
+    if (id === 'cart') openCart()
+    else if (id === 'quote') navigate('/quote')
+    else handleNavAction({ id, action: { type: 'soon' } }) // 주문/배송, MY는 아직 준비 중
+    setIsOpen(false)
+  }
+
+  const badgeCounts = { cart: cartCount, quote: quoteCount }
 
   const handleScrollTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -78,7 +114,8 @@ const FloatingMenu = () => {
           position: 'fixed',
           right: isWide ? 20 : 10,
           bottom: isWide ? 'auto' : 16,
-          top: isWide ? '50%' : 'auto',
+          // 헤더(약 120px)와 겹치지 않도록 화면 가운데보다 60px 아래를 기준으로 배치
+          top: isWide ? 'calc(50% + 60px)' : 'auto',
           transform: isWide ? 'translateY(-50%)' : 'none',
           zIndex: 1200,
           display: 'flex',
@@ -92,12 +129,50 @@ const FloatingMenu = () => {
           sx={{
             display: isWide || isOpen ? 'flex' : 'none',
             flexDirection: 'column',
+            alignItems: 'center',
             gap: 1,
             p: 1,
+            // 위아래가 둥근 모양이라 맨 위 제목·맨 아래 아이콘이 테두리에 붙지 않도록 여백을 더 줌
+            pt: 2.25,
+            pb: 1.5,
             borderRadius: 8,
+            // 키가 작은 화면에서도 메뉴가 잘리지 않도록 안에서 스크롤
+            // 아래로 내린 만큼 높이를 줄여서, 메뉴가 길어도 위쪽은 헤더 밑(약 136px)에서 시작하고 아래쪽은 화면 안에 들어오게 함
+            maxHeight: isWide ? 'calc(100vh - 152px)' : 'calc(100vh - 140px)',
+            overflowY: 'auto',
+            scrollbarWidth: 'none',
           }}
         >
-          {CONSULT_MENUS.map(({ id, label, bgcolor, color, Icon, hasPanel }) => (
+          <GroupTitle>업무기능</GroupTitle>
+          {WORK_MENUS.map(({ id, label, Icon }) => (
+            <ButtonBase
+              key={id}
+              onClick={() => handleWorkMenu(id)}
+              aria-label={badgeCounts[id] ? `${label} (${badgeCounts[id]}개)` : label}
+              sx={{
+                flexDirection: 'column',
+                gap: 0.25,
+                width: isWide ? 56 : 52,
+                py: 0.5,
+                borderRadius: 2,
+                color: 'text.primary',
+                transition: 'background-color .2s, color .2s',
+                '&:hover': { bgcolor: '#FFF4ED', color: 'primary.main' },
+                '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+              }}
+            >
+              <Badge badgeContent={badgeCounts[id]} color="primary" max={99}>
+                <Icon sx={{ fontSize: 24 }} />
+              </Badge>
+              <Box component="span" sx={{ fontSize: '0.6875rem', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+                {label}
+              </Box>
+            </ButtonBase>
+          ))}
+
+          <Divider flexItem sx={{ my: 0.5 }} />
+          <GroupTitle>채널/상담</GroupTitle>
+          {CONSULT_MENUS.map(({ id, label, bgcolor, color, Icon, image, hasPanel }) => (
             <Box key={id} sx={{ textAlign: 'center' }}>
               <IconButton
                 aria-label={hasPanel ? `${label} 안내 보기` : label}
@@ -107,10 +182,14 @@ const FloatingMenu = () => {
                   height: isWide ? 48 : 40,
                   bgcolor,
                   color,
+                  p: image ? 0 : undefined,
+                  // 모든 상담 버튼을 모서리가 살짝 둥근 네모로 통일 (앱 아이콘 모양)
+                  borderRadius: '22%',
+                  overflow: 'hidden',
                   '&:hover': { bgcolor, filter: 'brightness(0.92)' },
                 }}
               >
-                <Icon />
+                {image ? <Box component="img" src={image} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon />}
               </IconButton>
               {isWide && (
                 <Typography variant="caption" sx={{ display: 'block', mt: 0.25, fontSize: '0.6875rem', color: 'text.secondary' }}>

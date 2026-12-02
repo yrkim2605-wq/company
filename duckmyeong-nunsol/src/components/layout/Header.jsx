@@ -5,7 +5,6 @@ import {
   Badge,
   Box,
   Button,
-  ButtonBase,
   Container,
   IconButton,
   InputBase,
@@ -21,10 +20,11 @@ import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import { Link as RouterLink } from 'react-router-dom'
 import logo from '../../assets/logo.png'
-import { CATEGORIES, NAV_MENUS, NAV_RIGHT_MENUS } from '../../constants/siteData'
+import { NAV_MENUS, NAV_RIGHT_MENUS } from '../../constants/siteData'
 import useNavAction from '../../hooks/useNavAction'
 import MobileMenu from './MobileMenu'
 import NavDropdown from './NavDropdown'
+import CategoryMegaMenu from './CategoryMegaMenu'
 import { ContactBox, KakaoConsultButton } from './HeaderContact'
 import useShop from '../../hooks/useShop'
 import { getCategoryName, getSuggestions } from '../../utils/productSearch'
@@ -261,33 +261,10 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
               label="전체 카테고리"
               startIcon={<MenuIcon sx={{ color: 'primary.main' }} />}
               buttonSx={{ fontWeight: 700 }}
-              panelSx={{ width: 640, p: 2 }}
+              // 레퍼런스(래퍼런스_2차 카테고리.png)처럼 왼쪽 1차 분류 + 오른쪽 세부 분류로 된 큰 메뉴
+              panelSx={{ width: 'min(880px, calc(100vw - 48px))', p: 0, overflow: 'hidden', borderRadius: '0 0 8px 8px' }}
             >
-              {(close) => (
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1 }}>
-                  {CATEGORIES.map((category) => (
-                    <ButtonBase
-                      key={category.id}
-                      onClick={() => {
-                        close()
-                        onSelectCategory(category.id)
-                      }}
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.5,
-                        p: 1,
-                        borderRadius: 1,
-                        fontSize: '0.8125rem',
-                        '&:hover, &:focus-visible': { bgcolor: '#FFF4ED', color: 'primary.dark' },
-                      }}
-                    >
-                      <Box component="img" src={category.image} alt="" sx={{ width: 48, height: 48, objectFit: 'contain', mixBlendMode: 'multiply' }} />
-                      {category.name}
-                    </ButtonBase>
-                  ))}
-                </Box>
-              )}
+              {(close) => <CategoryMegaMenu onClose={close} onSelectCategory={onSelectCategory} />}
             </NavDropdown>
 
             {NAV_MENUS.map((menu) =>

@@ -1,7 +1,7 @@
 import { Box, ButtonBase, Divider, Link } from '@mui/material'
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined'
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined'
-import ChatBubbleIcon from '@mui/icons-material/ChatBubble'
+import kakaoTalkIcon from '../../assets/brand/kakaotalk.webp'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { COMPANY_INFO, KAKAO_CHANNEL_URL } from '../../constants/siteData'
 import useShop from '../../hooks/useShop'
@@ -84,7 +84,8 @@ export const KakaoConsultButton = ({ sx }) => {
         ...sx,
       }}
     >
-      <ChatBubbleIcon sx={{ fontSize: 22 }} />
+      {/* 카카오톡 공식 아이콘 (버튼 글자가 있어서 그림은 장식용) */}
+      <Box component="img" src={kakaoTalkIcon} alt="" sx={{ display: 'block', width: 28, height: 28, borderRadius: 1.5 }} />
       <Box sx={{ lineHeight: 1.3 }}>
         <Box sx={{ fontSize: '0.8125rem', fontWeight: 700, whiteSpace: 'nowrap' }}>카카오 상담</Box>
         <Box sx={{ fontSize: '0.6875rem', opacity: 0.8, whiteSpace: 'nowrap' }}>1:1 채팅 문의</Box>
