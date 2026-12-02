@@ -25,11 +25,26 @@ import { CATEGORIES, NAV_MENUS, NAV_RIGHT_MENUS } from '../../constants/siteData
 import useNavAction from '../../hooks/useNavAction'
 import MobileMenu from './MobileMenu'
 import NavDropdown from './NavDropdown'
+import { ContactBox, KakaoConsultButton } from './HeaderContact'
 import useShop from '../../hooks/useShop'
 import { getCategoryName, getSuggestions } from '../../utils/productSearch'
 
 // 검색창: 입력하면 상품 제안이 뜨고, 엔터·제안 선택·돋보기 클릭으로 검색
 const NAV_BUTTON_SX = { px: 0, minWidth: 0, fontWeight: 500, height: '100%', borderRadius: 0 }
+
+// 로그인·회원가입·장바구니: 아이콘 위, 글자 아래로 쌓아서 폭을 줄임 (전화·팩스·카카오 상담 자리 확보)
+const STACKED_BUTTON_SX = {
+  display: { xs: 'none', md: 'inline-flex' },
+  flexDirection: 'column',
+  gap: 0.25,
+  minWidth: 52,
+  px: 0.75,
+  fontSize: '0.75rem',
+  lineHeight: 1.2,
+  whiteSpace: 'nowrap',
+  // 아이콘 칸 높이를 고정: 장바구니만 숫자 배지로 감싸져 있어 글자 위치가 달라지는 것 방지
+  '& .MuiButton-startIcon': { m: 0, height: 24, alignItems: 'center' },
+}
 
 const SearchBox = ({ query, onSearch, sx }) => {
   const [input, setInput] = useState(query)
@@ -141,7 +156,7 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
     <AppBar position="static" color="inherit" elevation={0}>
       {/* 1단: 로고 + 검색 + 로그인/회원가입/장바구니 */}
       <Container maxWidth="lg">
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 4 }, height: { xs: 56, md: 72 } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2, lg: 2.5 }, height: { xs: 56, md: 72 } }}>
           <IconButton onClick={handleDrawerToggle} sx={{ display: { md: 'none' } }} aria-label="메뉴 열기">
             <MenuIcon />
           </IconButton>
@@ -158,14 +173,18 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
 
           <SearchBox query={query} onSearch={onSearch} sx={{ display: { xs: 'none', md: 'flex' }, maxWidth: 560 }} />
 
+          {/* 넓은 화면(lg 이상): 대표전화·팩스 상자 + 카카오 상담 버튼 */}
+          <ContactBox sx={{ display: { xs: 'none', lg: 'flex' } }} />
+          <KakaoConsultButton sx={{ display: { xs: 'none', lg: 'flex' } }} />
+
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
-            {/* 대표번호: 작고 간결하게, 누르면 바로 전화 연결 */}
+            {/* 대표번호: 자리가 좁은 화면(md~lg)에서만 작게 표시, 누르면 바로 전화 연결 */}
             <Box
               component="a"
               href="tel:16449879"
               aria-label="대표번호 1644-9879 전화하기"
               sx={{
-                display: { xs: 'none', md: 'flex' },
+                display: { xs: 'none', md: 'flex', lg: 'none' },
                 alignItems: 'center',
                 gap: 0.5,
                 mr: 1,
@@ -193,7 +212,7 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
               color="inherit"
               size="small"
               onClick={() => handleNavAction({ id: 'login', action: { type: 'soon' } })}
-              sx={{ display: { xs: 'none', md: 'inline-flex' } }}
+              sx={STACKED_BUTTON_SX}
             >
               로그인
             </Button>
@@ -202,7 +221,7 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
               color="inherit"
               size="small"
               onClick={() => handleNavAction({ id: 'signup', action: { type: 'soon' } })}
-              sx={{ display: { xs: 'none', md: 'inline-flex' } }}
+              sx={STACKED_BUTTON_SX}
             >
               회원가입
             </Button>
@@ -216,7 +235,7 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
               size="small"
               onClick={openCart}
               aria-label={`장바구니 (${cartCount}개)`}
-              sx={{ display: { xs: 'none', md: 'inline-flex' } }}
+              sx={STACKED_BUTTON_SX}
             >
               장바구니
             </Button>

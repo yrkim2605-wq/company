@@ -6,6 +6,7 @@ import Footer from './components/layout/Footer'
 import FloatingMenu from './components/layout/FloatingMenu'
 import HomePage from './pages/HomePage'
 import QuotePage from './pages/QuotePage'
+import ProductDetailPage from './pages/ProductDetailPage'
 import useProductFilter from './hooks/useProductFilter'
 
 // 페이지를 옮기면 맨 위에서 시작
@@ -66,6 +67,7 @@ const App = () => {
             }
           />
           <Route path="/quote" element={<QuotePage />} />
+          <Route path="/product/:productCode" element={<ProductDetailPage onSelectCategory={selectCategory} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

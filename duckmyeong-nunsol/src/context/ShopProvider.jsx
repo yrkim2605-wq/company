@@ -49,16 +49,17 @@ export const ShopProvider = ({ children }) => {
   }, [])
 
   const addToCart = useCallback(
-    (product) => {
+    // quantity: 상세 페이지처럼 여러 개를 한 번에 담을 때 사용 (기본 1개)
+    (product, quantity = 1) => {
       setCartItems((prev) => {
         const found = prev.find((item) => item.id === product.id)
         if (found) {
           return prev.map((item) =>
-            item.id === product.id ? { ...item, quantity: Math.min(item.quantity + 1, MAX_QUANTITY) } : item,
+            item.id === product.id ? { ...item, quantity: Math.min(item.quantity + quantity, MAX_QUANTITY) } : item,
           )
         }
         const { id, name, price, image, brand } = product
-        return [...prev, { id, name, price, image, brand, quantity: 1 }]
+        return [...prev, { id, name, price, image, brand, quantity: Math.min(quantity, MAX_QUANTITY) }]
       })
       notify(`장바구니에 담았어요: ${product.name}`)
     },

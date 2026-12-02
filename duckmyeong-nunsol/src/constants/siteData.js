@@ -32,6 +32,7 @@ import productIndicator from '../assets/product/product-indicator.jpg'
 import productTest from '../assets/product/product-test.jpg'
 import productInterface from '../assets/product/product-interface.jpg'
 import productCounter from '../assets/product/product-counter.jpg'
+import detailMicrometer from '../assets/product/detail-293-100-20.jpg'
 
 // 첫 슬라이드는 제품 홍보(CRYSTA-Apex V), 공식 대리점 소개(hero1)는 마지막으로
 export const HERO_SLIDES = [hero3, hero2, hero4, hero5, hero6, hero7, hero8, hero1]
@@ -81,7 +82,8 @@ export const CATEGORIES = [
   { id: 'equipment', name: '측정장비', listId: '10', image: equipment },
   { id: 'optical', name: '광학측정', listId: '20', image: optical },
   { id: 'caliper', name: '캘리퍼스측정', listId: '30', image: caliper },
-  { id: 'micrometer', name: '외측마이크로미터', listId: '40', image: micrometer },
+  // detailPath가 있으면 누를 때 상품 목록 대신 그 상세 페이지로 이동
+  { id: 'micrometer', name: '외측마이크로미터', listId: '40', image: micrometer, detailPath: '/product/293-100-20' },
   { id: 'indicator', name: '인디게이터측정', listId: '50', image: indicator },
   { id: 'bore', name: '내측/보어측정', listId: '60', image: bore },
   { id: 'height', name: '높이/깊이측정', listId: '70', image: height },
@@ -204,13 +206,14 @@ export const PRODUCTS = {
   ],
 }
 
+// logoHeight: 로고마다 원본 여백·비율이 달라서 눈으로 볼 때 크기가 비슷해 보이도록 따로 맞춘 높이(px)
 export const BRANDS = [
-  { id: 'mitutoyo', logo: 'Mitutoyo', logoImage: logoMitutoyo, name: '미쓰도요' },
-  { id: 'dormer', logo: 'DORMER', logoImage: logoDormer, name: '돌머' },
-  { id: 'shs', logo: 'SHS', logoImage: logoShs, name: 'SHS' },
-  { id: 'sk', logo: 'SK', logoImage: logoSk, name: 'SK' },
-  { id: 'kanetec', logo: 'KANETEC', logoImage: logoKanetec, name: '가네텍' },
-  { id: 'tohnichi', logo: 'TOHNICHI', logoImage: logoTohnichi, logoHeight: 30, name: '토니치' },
+  { id: 'mitutoyo', logo: 'Mitutoyo', logoImage: logoMitutoyo, logoHeight: 28, name: '미쓰도요' },
+  { id: 'dormer', logo: 'DORMER', logoImage: logoDormer, logoHeight: 32, name: '돌머' },
+  { id: 'shs', logo: 'SHS', logoImage: logoShs, logoHeight: 26, name: 'SHS' },
+  { id: 'sk', logo: 'SK', logoImage: logoSk, logoHeight: 32, name: 'SK' },
+  { id: 'kanetec', logo: 'KANETEC', logoImage: logoKanetec, logoHeight: 38, name: '가네텍' },
+  { id: 'tohnichi', logo: 'TOHNICHI', logoImage: logoTohnichi, logoHeight: 28, name: '토니치' },
 ]
 
 // 기존 덕명눈솔 쇼핑몰(mitutoyosquare.com) 푸터와 헤더에 공개된 정보 그대로
@@ -231,6 +234,10 @@ export const COMPANY_INFO = {
   accountNumber: '954601-01-125611',
   accountHolder: '(주)덕명눈솔',
 }
+
+// 카카오톡 채널 상담 주소 (예: 'https://pf.kakao.com/_xxxxxx/chat')
+// 비어 있으면 헤더의 '카카오 상담' 버튼을 눌렀을 때 준비 중 안내가 뜸 → 실제 주소를 받으면 여기에 넣기
+export const KAKAO_CHANNEL_URL = ''
 
 export const FOOTER_LINKS = [
   { id: 'about', label: '회사소개', action: { type: 'scroll', target: 'company' } },
@@ -265,6 +272,37 @@ export const SOCIAL_LINKS = [
 
 // 푸터 공지사항 (기존 사이트에 올라와 있는 내용)
 export const NOTICES = [{ id: 1, title: '디지매틱 캘리퍼스 가품(유사품)주의', date: '2022-06-17' }]
+
+// 상품 상세 페이지 (기존 쇼핑몰 상세페이지 레퍼런스 내용 그대로). key = 제품코드 = 주소(#/product/제품코드)
+// image가 null이면 회색 플레이스홀더로 표시됨 → 이미지를 받으면 import 해서 넣으면 됨
+// paths: 상단 분류 선택 3단계 중 2·3단계 (1단계는 CATEGORIES에서 가져옴)
+export const PRODUCT_DETAILS = {
+  '293-100-20': {
+    id: 'detail-293-100-20',
+    code: '293-100-20',
+    categoryId: 'micrometer',
+    paths: ['외측 마이크로미터 디지매틱-표준외측', '디지매틱 경제형'],
+    name: '디지매틱 외측 마이크로-고정도 ,0.1μm = 방수O, 출력X',
+    brand: 'Mitutoyo-Japan',
+    price: 1606800,
+    image: detailMicrometer,
+    // 원본 사진에 흰 여백이 넓어서 제품이 작게 보임 → 확대해서 표시 (1 = 원래 크기)
+    imageZoom: 1.6,
+    size: '0-25mm',
+    resolution: '0.0001/0.0005',
+    accuracy: '±0.5μm',
+    feature: '방열커버 부착 특허 출원중.측정면:3.2/분해능:2단전환',
+    shipping: '주문시 결제',
+    consultant: '김형섭',
+    related: [
+      { id: '293-100-20-r1', code: '126-126', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '즉시납품', size: '0-25mm(0.01)', price: 250400, image: detailMicrometer, imageZoom: 1.6 },
+      { id: '293-100-20-r2', code: '126-126', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '즉시납품', size: '0-25mm(0.01)', price: 319100, image: detailMicrometer, imageZoom: 1.6 },
+      { id: '293-100-20-r3', code: '126-126-31', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '90일납품', size: '0-25mm(0.01)', price: 356700, image: detailMicrometer, imageZoom: 1.6 },
+      { id: '293-100-20-r4', code: '126-732-31', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '즉시납품', size: '0-25mm(0.01)', price: 400800, image: detailMicrometer, imageZoom: 1.6 },
+      { id: '293-100-20-r5', code: '126-521', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '90일납품', size: '0-25mm(0.01)', price: 436900, image: detailMicrometer, imageZoom: 1.6 },
+    ],
+  },
+}
 
 // 장바구니·견적 목록에서 한 상품당 담을 수 있는 최대 수량
 export const MAX_ORDER_QUANTITY = 99

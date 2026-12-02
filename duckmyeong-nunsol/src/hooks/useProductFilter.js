@@ -1,8 +1,12 @@
 import { useCallback, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { CATEGORIES } from '../constants/siteData'
 import { NAVIGATION_SETTLE_MS, scrollToId } from '../utils/scroll'
 
 const INITIAL_FILTER = { query: '', categoryId: null, isShowAll: false }
+
+// 상세 페이지가 있는 분류(예: 외측마이크로미터)는 상품 목록 대신 그 페이지로 이동
+const getDetailPath = (categoryId) => CATEGORIES.find((category) => category.id === categoryId)?.detailPath
 
 // 검색어 · 카테고리 · 전체보기 상태를 한곳에서 관리
 // 다른 페이지(예: 온라인견적)에서 검색하거나 카테고리를 골라도 홈의 상품 목록으로 이동해서 보여줌
@@ -32,18 +36,28 @@ const useProductFilter = () => {
   // 메뉴에서 고를 때: 이미 선택된 분류를 다시 골라도 해제되지 않음
   const selectCategory = useCallback(
     (categoryId) => {
+      const detailPath = getDetailPath(categoryId)
+      if (detailPath) {
+        navigate(detailPath)
+        return
+      }
       setFilter((prev) => ({ ...prev, categoryId, isShowAll: false }))
       showProducts()
     },
-    [showProducts],
+    [navigate, showProducts],
   )
 
   const toggleCategory = useCallback(
     (categoryId) => {
+      const detailPath = getDetailPath(categoryId)
+      if (detailPath) {
+        navigate(detailPath)
+        return
+      }
       setFilter((prev) => ({ ...prev, categoryId: prev.categoryId === categoryId ? null : categoryId, isShowAll: false }))
       showProducts()
     },
-    [showProducts],
+    [navigate, showProducts],
   )
 
   const showAll = useCallback(() => {
