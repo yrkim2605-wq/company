@@ -11,7 +11,7 @@ import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../../constants/megaM
 import useShop from '../../hooks/useShop'
 import CategoryThumb from '../common/CategoryThumb'
 
-const LEFT_WIDTH = 230
+const LEFT_WIDTH = 250 // 선택된 줄(굵은 글자 + 화살표)에서도 가장 긴 이름이 잘리지 않는 폭
 const LEFT_BG = '#1E1F22'
 const LINE = '1px solid #EEF0F2'
 const ACCENT_BG = '#FFF4ED'
@@ -127,7 +127,7 @@ const EmptyState = ({ category, onSelect }) => (
 // 레퍼런스: 이미지/래퍼런스_2차 카테고리.png
 // 왼쪽: 1차 분류 목록 (마우스를 올리거나 Tab으로 이동하면 오른쪽 내용이 바뀜, 누르면 그 분류로 이동)
 // 오른쪽: 선택한 분류의 경로·제목·대표 이미지 + 2차 분류 목록 (누르면 그 2차 분류 페이지로 이동)
-const CategoryMegaMenu = ({ onClose, onSelectCategory }) => {
+const CategoryMegaMenu = ({ onClose }) => {
   const { notify } = useShop()
   const navigate = useNavigate()
   const [activeId, setActiveId] = useState(DEFAULT_ACTIVE_ID)
@@ -139,20 +139,11 @@ const CategoryMegaMenu = ({ onClose, onSelectCategory }) => {
     navigate(`/category/${level2Id}`)
   }
 
-  // 1차 분류를 누르면: 사이트 분류가 있으면 그 상품 목록, 없으면 첫 번째 2차 분류 페이지, 둘 다 없으면 안내
+  // 1차 분류를 누르면: 그 1차 분류 페이지(2차 분류 목록)로 이동 (홈 분류 카드와 같은 곳)
+  // 세부 분류가 아직 없는 분류는 그 페이지에서 '준비 중' 안내가 나옴
   const select = (category) => {
-    if (category.categoryId) {
-      onClose()
-      onSelectCategory(category.categoryId)
-      return
-    }
-    const firstLevel2 = getLevel2Categories(category.sourceId)[0]
-    if (firstLevel2) {
-      openLevel2(firstLevel2.id)
-      return
-    }
     onClose()
-    notify(`'${category.name}' 분류는 준비 중이에요. 대표전화 ${COMPANY_INFO.tel}로 문의해 주세요.`, 'info')
+    navigate(`/categories/${category.sourceId}`)
   }
 
   return (
@@ -200,10 +191,11 @@ const CategoryMegaMenu = ({ onClose, onSelectCategory }) => {
                 }}
               >
                 <BrandLogos brandIds={category.brands} isActive={isActive} />
-                <Box component="span" sx={{ flex: 1, textAlign: 'left', whiteSpace: 'nowrap' }}>
+                {/* 화살표는 줄 끝이 아니라 글자 바로 오른쪽에. 글자 줄 높이를 화살표(18px)와 맞춰 세로 가운데 정렬 */}
+                <Box component="span" sx={{ minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: '18px' }}>
                   {category.name}
                 </Box>
-                {isActive && <ChevronRightIcon sx={{ fontSize: 18 }} />}
+                {isActive && <ChevronRightIcon sx={{ display: 'block', flexShrink: 0, ml: 0.5, fontSize: 18 }} />}
               </ButtonBase>
             </li>
           )

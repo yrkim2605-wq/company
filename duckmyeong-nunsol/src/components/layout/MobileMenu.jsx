@@ -4,7 +4,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import logo from '../../assets/logo.png'
 import { CATEGORIES, COMPANY_INFO, NAV_MENUS, NAV_RIGHT_MENUS } from '../../constants/siteData'
 
@@ -28,14 +28,17 @@ const ExpandableItem = ({ id, label, isOpen, onToggle, children }) => (
 // 모바일 전체 메뉴: 카테고리 / 메뉴(하위 메뉴 접기·펼치기) / 로그인·회원가입 / 전화
 const MobileMenu = ({ open, onClose, onSelectCategory, onSelectItem }) => {
   const [openId, setOpenId] = useState(CATEGORY_SECTION_ID)
+  const navigate = useNavigate()
 
   const handleToggle = (id) => {
     setOpenId((prev) => (prev === id ? null : id))
   }
 
-  const handleCategory = (categoryId) => {
+  // 분류를 누르면 그 1차 분류 페이지(2차 분류 목록)로 이동 (PC 전체 카테고리·홈 분류 카드와 같음)
+  const handleCategory = (category) => {
     onClose()
-    onSelectCategory(categoryId)
+    if (category.listId) navigate(`/categories/${category.listId}`)
+    else onSelectCategory(category.id)
   }
 
   const handleItem = (item) => {
@@ -70,7 +73,7 @@ const MobileMenu = ({ open, onClose, onSelectCategory, onSelectItem }) => {
         <List disablePadding component="nav" aria-label="전체 메뉴">
           <ExpandableItem id={CATEGORY_SECTION_ID} label="전체 카테고리" isOpen={openId === CATEGORY_SECTION_ID} onToggle={handleToggle}>
             {CATEGORIES.map((category) => (
-              <ListItemButton key={category.id} onClick={() => handleCategory(category.id)} sx={{ pl: 2, gap: 1.5 }}>
+              <ListItemButton key={category.id} onClick={() => handleCategory(category)} sx={{ pl: 2, gap: 1.5 }}>
                 <Box component="img" src={category.image} alt="" sx={{ width: 32, height: 32, objectFit: 'contain', mixBlendMode: 'multiply' }} />
                 <ListItemText primary={category.name} slotProps={{ primary: { fontSize: '0.9375rem' } }} />
               </ListItemButton>

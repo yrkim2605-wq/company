@@ -265,7 +265,7 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
               // 폭 1080px: 오른쪽 2차 분류 3열의 사진·글자를 크게 보여주기 위해 넓힘 (화면이 좁으면 화면 폭에 맞춤)
               panelSx={{ width: 'min(1080px, calc(100vw - 48px))', p: 0, overflow: 'hidden', borderRadius: '0 0 8px 8px' }}
             >
-              {(close) => <CategoryMegaMenu onClose={close} onSelectCategory={onSelectCategory} />}
+              {(close) => <CategoryMegaMenu onClose={close} />}
             </NavDropdown>
 
             {NAV_MENUS.map((menu) =>
