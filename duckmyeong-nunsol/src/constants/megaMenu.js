@@ -38,8 +38,15 @@ export const MEGA_MENU_CATEGORIES = [
   { id: 'endmill', sourceId: 'n0', name: '엔드밀/커터', brands: ['dormer'] },
 ]
 
+// 기존 쇼핑몰 분류 그림 중 이름 글자만 있고 제품 사진 부분이 비어 있는 것 (2026-12-03, 2차 140개 검사)
+// → 사진 없음으로 처리해서 회색 이미지 칸을 보여줌
+const BLANK_IMAGE_IDS = new Set(['10d0']) // 측정장비 > 액세서리
+
 // 1차 분류 번호 → 그 아래 2차 분류 목록 [{ id, name, image, productCount }]
-export const getLevel2Categories = (sourceId) => CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []
+export const getLevel2Categories = (sourceId) =>
+  (CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []).map((child) =>
+    BLANK_IMAGE_IDS.has(child.id) ? { ...child, image: null } : child,
+  )
 
 // 2차 분류 번호 → { level1: 메가메뉴 1차 분류, level2: 2차 분류 }
 export const findLevel2 = (level2Id) => {

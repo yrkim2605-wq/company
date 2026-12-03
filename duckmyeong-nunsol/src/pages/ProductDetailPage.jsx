@@ -17,7 +17,10 @@ import usePageTitle from '../hooks/usePageTitle'
 // 버튼 3개 공통 모양
 const actionButtonSx = { height: 48, fontSize: '1rem', fontWeight: 700, borderRadius: 1 }
 
-const ProductDetail = ({ product, onSelectCategory }) => {
+// 상품 상세 화면 (직접 만든 상세 데이터와 분류 페이지 상품이 함께 씀)
+// pathNav: 상단 분류 경로를 바꿔 넣을 때 (없으면 대분류 > 중분류 > 소분류 선택창)
+// product.price가 null이면 '가격문의' 상품: 구매 버튼 대신 견적 요청만 보여줌
+export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
   usePageTitle(`${product.name} | DMNS 덕명눈솔`)
   const [quantity, setQuantity] = useState(1)
   const { addToCart, addToQuote, openCart, notify } = useShop()
@@ -43,7 +46,7 @@ const ProductDetail = ({ product, onSelectCategory }) => {
         <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
           {/* 왼쪽 끝은 상품 이미지, 오른쪽 끝은 정보 표의 선에 맞춤 */}
           <Box sx={{ mt: { xs: 1, md: 2 } }}>
-            <CategoryPathSelect categoryId={product.categoryId} paths={product.paths} onSelectCategory={onSelectCategory} />
+            {pathNav ?? <CategoryPathSelect categoryId={product.categoryId} paths={product.paths} onSelectCategory={onSelectCategory} />}
           </Box>
 
           <Box
@@ -95,35 +98,44 @@ const ProductDetail = ({ product, onSelectCategory }) => {
 
               <ProductInfoTable product={product} quantity={quantity} onChangeQuantity={setQuantity} />
 
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: { xs: 1, md: 1.5 }, mt: 2 }}>
-                <Button
-                  variant="contained"
-                  color="secondary"
-                  startIcon={<CreditCardIcon />}
-                  onClick={handleBuyNow}
-                  sx={{ ...actionButtonSx, bgcolor: '#2B2D31', '&:hover': { bgcolor: '#111' } }}
-                >
-                  바로구매
+              {product.price === null ? (
+                <Button fullWidth variant="contained" startIcon={<DescriptionOutlinedIcon />} onClick={handleQuote} sx={{ ...actionButtonSx, mt: 2 }}>
+                  견적 요청
                 </Button>
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  startIcon={<ShoppingCartOutlinedIcon />}
-                  onClick={() => addToCart(cartProduct, quantity)}
-                  sx={{ ...actionButtonSx, borderColor: '#9CA3AF' }}
-                >
-                  장바구니
-                </Button>
-                <Button variant="contained" startIcon={<DescriptionOutlinedIcon />} onClick={handleQuote} sx={actionButtonSx}>
-                  견적서
-                </Button>
-              </Box>
+              ) : (
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: { xs: 1, md: 1.5 }, mt: 2 }}>
+                  <Button
+                    variant="contained"
+                    color="secondary"
+                    startIcon={<CreditCardIcon />}
+                    onClick={handleBuyNow}
+                    sx={{ ...actionButtonSx, bgcolor: '#2B2D31', '&:hover': { bgcolor: '#111' } }}
+                  >
+                    바로구매
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    startIcon={<ShoppingCartOutlinedIcon />}
+                    onClick={() => addToCart(cartProduct, quantity)}
+                    sx={{ ...actionButtonSx, borderColor: '#9CA3AF' }}
+                  >
+                    장바구니
+                  </Button>
+                  <Button variant="contained" startIcon={<DescriptionOutlinedIcon />} onClick={handleQuote} sx={actionButtonSx}>
+                    견적서
+                  </Button>
+                </Box>
+              )}
             </Box>
           </Box>
 
-          <Box sx={{ mt: { xs: 6, md: 8 }, maxWidth: 880, mx: 'auto' }}>
-            <RelatedProducts products={product.related} brand={product.brand} />
-          </Box>
+          {/* 관련 상품이 없으면 이 영역을 숨김 */}
+          {product.related?.length > 0 && (
+            <Box sx={{ mt: { xs: 6, md: 8 }, maxWidth: 880, mx: 'auto' }}>
+              <RelatedProducts products={product.related} brand={product.brand} />
+            </Box>
+          )}
         </Box>
       </Container>
     </>

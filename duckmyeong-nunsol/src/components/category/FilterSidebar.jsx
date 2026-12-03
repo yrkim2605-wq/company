@@ -61,7 +61,7 @@ const FilterSection = ({ filter, selected, counts, onToggle }) => {
                     size="small"
                     checked={isChecked}
                     onChange={() => onToggle(filter.key, option.value)}
-                    inputProps={{ 'aria-label': option.label }}
+                    slotProps={{ input: { 'aria-label': option.label } }}
                     sx={{ p: 0.5, mr: 1, ml: -0.5 }}
                   />
                   <Box className="option-label" sx={{ flex: 1, minWidth: 0, fontSize: '0.8125rem', fontWeight: isChecked ? 700 : 500 }}>

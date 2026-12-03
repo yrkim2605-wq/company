@@ -21,7 +21,9 @@ export const normalizeCategoryPage = (data) => {
   const products = data.products.map((product) => ({
     ...product,
     badges: normalizeBadges(product.badges),
-    specs: pickSpecs(product.specs),
+    specs: pickSpecs(product.specs), // 카드에 보여줄 2줄
+    allSpecs: product.specs, // 상세 페이지 정보 표에 쓰는 전체 사양
+    detailPath: `/category/${data.id}/${product.id}`, // 카드를 누르면 상세 페이지로
   }))
 
   const brands = uniqueOptions(products.map((product) => product.brand))

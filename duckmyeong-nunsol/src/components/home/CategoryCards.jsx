@@ -1,9 +1,17 @@
+import { useNavigate } from 'react-router-dom'
 import { Box, Container, Paper, Typography } from '@mui/material'
 import { CATEGORIES } from '../../constants/siteData'
 
 // 헤더 바로 아래, 히어로 위에 놓이는 카테고리 카드 (기존 덕명눈솔 쇼핑몰의 8개 분류, 같은 순서)
-// 누르면 해당 분류의 상품 목록으로 이동하고, 다시 누르면 해제됨
+// 누르면 그 1차 분류 페이지(#/categories/{listId}: 2차 분류 목록)로 이동
+// listId가 없는 분류만 예전처럼 onSelect(홈 상품 목록 필터)를 씀
 const CategoryCards = ({ selectedId, onSelect }) => {
+  const navigate = useNavigate()
+  const open = (category) => {
+    if (category.listId) navigate(`/categories/${category.listId}`)
+    else onSelect?.(category.id)
+  }
+
   return (
     <Container maxWidth="lg" sx={{ pt: { xs: 2, md: 2 }, pb: { xs: 2, md: 2 } }}>
       <Box
@@ -11,7 +19,8 @@ const CategoryCards = ({ selectedId, onSelect }) => {
         aria-label="상품 분류"
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(4, 1fr)', md: 'repeat(8, 1fr)' },
+          // minmax(0, 1fr): 긴 이름(외측마이크로미터)이 칸을 밀어 넓히지 않도록 모든 칸 너비를 같게
+          gridTemplateColumns: { xs: 'repeat(4, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))' },
           gap: { xs: 1, md: 1.5 },
         }}
       >
@@ -23,8 +32,8 @@ const CategoryCards = ({ selectedId, onSelect }) => {
               component="button"
               type="button"
               variant="outlined"
-              aria-pressed={isSelected}
-              onClick={() => onSelect(category.id)}
+              aria-current={isSelected ? 'page' : undefined}
+              onClick={() => open(category)}
               sx={{
                 font: 'inherit',
                 color: 'inherit',
@@ -63,6 +72,7 @@ const CategoryCards = ({ selectedId, onSelect }) => {
                   color: isSelected ? 'primary.dark' : 'text.primary',
                   textAlign: 'center',
                   wordBreak: 'keep-all',
+                  overflowWrap: 'anywhere', // 칸보다 긴 한 단어는 글자 단위로 줄바꿈
                   lineHeight: 1.4,
                   minHeight: { xs: '2.8em', md: '1.4em' },
                   display: 'flex',

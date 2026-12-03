@@ -56,8 +56,10 @@ const InfoCell = ({ label, children, isWide, isHighlight }) => (
 )
 
 // 상세 페이지 오른쪽의 제품 정보 표 (기존 쇼핑몰 상세페이지와 같은 항목·순서)
+// price가 null이면 '가격문의'로 표시
 const ProductInfoTable = ({ product, quantity, onChangeQuantity }) => {
-  const total = product.price * quantity
+  const isQuoteOnly = product.price === null
+  const total = isQuoteOnly ? null : product.price * quantity
 
   return (
     <Box
@@ -73,7 +75,7 @@ const ProductInfoTable = ({ product, quantity, onChangeQuantity }) => {
       <InfoCell label="제품코드">{product.code}</InfoCell>
       <InfoCell label="권장 예산가격" isHighlight>
         <Box component="strong" sx={{ color: 'primary.main', fontSize: '0.9375rem' }}>
-          {product.price.toLocaleString()}원
+          {isQuoteOnly ? '가격문의' : `${product.price.toLocaleString()}원`}
         </Box>
       </InfoCell>
       <InfoCell label="규격">{product.size}</InfoCell>
@@ -96,7 +98,7 @@ const ProductInfoTable = ({ product, quantity, onChangeQuantity }) => {
       </InfoCell>
       <InfoCell label="총 합계금액">
         <Box component="strong" aria-live="polite">
-          {total.toLocaleString()}원
+          {isQuoteOnly ? '견적 후 안내' : `${total.toLocaleString()}원`}
         </Box>
       </InfoCell>
     </Box>

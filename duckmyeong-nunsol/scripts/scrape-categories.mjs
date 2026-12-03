@@ -86,7 +86,8 @@ const parseProducts = (html) => {
       const priceNumber = Number(priceText.replace(/[^0-9]/g, ''))
       const stock = decode(block.match(/class="title-price">[^<]*<\/span>\s*<span[^>]*>([^<]*)</)?.[1] ?? '')
       const badges = [...block.matchAll(/class="shop-rgba-[a-z]+ rgba-banner">([^<]*)</g)].map((match) => decode(match[1]))
-      const infoText = decode((block.match(/<div class="product-info"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '').replace(/<[^>]+>/g, ' '))
+      // 사양 칸: 앞에 주석으로 숨긴 빈 칸(<!-- <div class="product-info"></div> -->)이 있어서, style이 붙은 진짜 칸을 찾음
+      const infoText = decode((block.match(/<div class="product-info"\s+style="[^"]*">([\s\S]*?)<\/div>/)?.[1] ?? '').replace(/<[^>]+>/g, ' '))
       // '규격 : 0-25mm | 분해능/급수 : 0.001 | ...' → [{ label, value }]
       const specs = infoText
         .split('|')

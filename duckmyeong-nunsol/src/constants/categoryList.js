@@ -50,8 +50,16 @@ const toProduct = ([code, name, size, resolution, accuracy, price, badges = []])
     { label: '측정범위', value: size },
     { label: '분해능', value: resolution },
   ],
+  // 상세 페이지 정보 표에 쓰는 전체 사양 (자동 수집 데이터와 같은 항목 이름)
+  allSpecs: [
+    { label: '규격', value: size },
+    { label: '분해능/급수', value: resolution },
+    { label: '정도', value: accuracy },
+  ],
   accuracy,
   price,
+  stock: badges.includes('재고문의') ? '재고문의' : '재고보유',
+  detailPath: `/category/4010/list-${code}`, // 카드를 누르면 상세 페이지로
   image: findListImage(code),
   brand: 'mitutoyo',
   range: getRangeGroup(size),
@@ -92,7 +100,7 @@ const DIGIMATIC_OUTSIDE_PRODUCTS = [
   ['293-589', '디지매틱 외측 마이크로-방수 출력', '475-500mm', '0.001_IP65,SPC', '±8μm', 983200, ['재고문의']],
 ].map(toProduct)
 
-// 상세 페이지가 있는 상품: 카드를 누르면 그 페이지로 이동
+// 직접 만든 상세 페이지(siteData의 PRODUCT_DETAILS)가 있는 상품은 그 페이지로 이동
 DIGIMATIC_OUTSIDE_PRODUCTS[0].detailPath = '/product/293-100-20'
 
 export const CATEGORY_LIST_PAGES = {

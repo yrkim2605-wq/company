@@ -8,6 +8,8 @@ import HomePage from './pages/HomePage'
 import QuotePage from './pages/QuotePage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import CategoryListPage from './pages/CategoryListPage'
+import CategoryProductPage from './pages/CategoryProductPage'
+import CategoryGroupPage from './pages/CategoryGroupPage'
 import useProductFilter from './hooks/useProductFilter'
 
 // 페이지를 옮기면 맨 위에서 시작
@@ -69,7 +71,9 @@ const App = () => {
           />
           <Route path="/quote" element={<QuotePage />} />
           <Route path="/product/:productCode" element={<ProductDetailPage onSelectCategory={selectCategory} />} />
+          <Route path="/categories/:sourceId" element={<CategoryGroupPage onHome={clear} />} />
           <Route path="/category/:listId" element={<CategoryListPage onHome={clear} />} />
+          <Route path="/category/:listId/:itemId" element={<CategoryProductPage onSelectCategory={selectCategory} onHome={clear} />} />
           <Route path="*"element={<Navigate to="/" replace />} />
         </Routes>
       </main>
