@@ -262,7 +262,8 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
               startIcon={<MenuIcon sx={{ color: 'primary.main' }} />}
               buttonSx={{ fontWeight: 700 }}
               // 레퍼런스(래퍼런스_2차 카테고리.png)처럼 왼쪽 1차 분류 + 오른쪽 세부 분류로 된 큰 메뉴
-              panelSx={{ width: 'min(880px, calc(100vw - 48px))', p: 0, overflow: 'hidden', borderRadius: '0 0 8px 8px' }}
+              // 폭 1080px: 오른쪽 2차 분류 3열의 사진·글자를 크게 보여주기 위해 넓힘 (화면이 좁으면 화면 폭에 맞춤)
+              panelSx={{ width: 'min(1080px, calc(100vw - 48px))', p: 0, overflow: 'hidden', borderRadius: '0 0 8px 8px' }}
             >
               {(close) => <CategoryMegaMenu onClose={close} onSelectCategory={onSelectCategory} />}
             </NavDropdown>

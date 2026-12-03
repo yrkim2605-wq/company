@@ -1,13 +1,15 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Box, Button, ButtonBase, Typography } from '@mui/material'
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import AddIcon from '@mui/icons-material/Add'
-import { BRANDS, CATEGORIES, COMPANY_INFO } from '../../constants/siteData'
-import { MEGA_MENU_CATEGORIES } from '../../constants/megaMenu'
+import { BRANDS, COMPANY_INFO } from '../../constants/siteData'
+import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../../constants/megaMenu'
 import useShop from '../../hooks/useShop'
+import CategoryThumb from '../common/CategoryThumb'
 
 const LEFT_WIDTH = 230
 const LEFT_BG = '#1E1F22'
@@ -26,7 +28,6 @@ const MENU_HEIGHT = ROW_HEIGHT * VISIBLE_ROWS + LIST_PADDING * 2
 const DEFAULT_ACTIVE_ID = 'caliper'
 
 const findBrand = (brandId) => BRANDS.find((brand) => brand.id === brandId)
-const findCategoryImage = (categoryId) => CATEGORIES.find((category) => category.id === categoryId)?.image
 
 // 왼쪽 목록의 브랜드 로고: 어두운 바탕에서 보이도록 흰색으로 바꿔서 표시 (선택 안 된 줄은 살짝 흐리게)
 const BrandLogos = ({ brandIds, isActive }) => (
@@ -55,66 +56,55 @@ const BrandLogos = ({ brandIds, isActive }) => (
   </Box>
 )
 
-// 2차 분류 안쪽 크기 기준 (모든 묶음·항목이 같은 값을 써서 크기와 정렬이 맞춰짐)
-const GROUP_ICON_SIZE = 28 // 묶음 제목 앞 아이콘
-const THUMB_WIDTH = 56 // 항목 사진 영역
-const THUMB_HEIGHT = 40
-const ITEM_HEIGHT = 52 // 항목 한 줄 높이 (사진 + 위아래 여백)
-const ITEM_HOVER_BG = '#F5F6F7'
+// 2차 분류 항목 크기 기준 (모든 항목이 같은 값을 써서 크기·정렬이 통일됨)
+const ITEM_HEIGHT = 60 // 한 칸 높이 (사진 + 위아래 여백). 이름이 2줄이어도 높이가 같음
+const ITEM_THUMB_WIDTH = 96 // 사진 너비 (높이는 비율에 맞춰 약 37px)
+const ITEM_HOVER_BG = '#F3F4F6' // 마우스 오버 연회색
 
-// 오른쪽 2차 분류 묶음 1개: 아이콘·제목 + 얇은 구분선 + 3차 분류(작은 사진 + 이름) 목록
-const SubGroup = ({ group, onSelect }) => (
-  <Box>
-    {/* 묶음 제목: 아이콘(첫 항목 사진)과 제목을 같은 높이로 맞춤 */}
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pb: 1.25, mb: 1, borderBottom: LINE }}>
-      <Box sx={{ width: GROUP_ICON_SIZE, height: GROUP_ICON_SIZE, flexShrink: 0, borderRadius: 1, bgcolor: '#F7F8FA', overflow: 'hidden' }}>
-        {group.items[0]?.image && (
-          <Box component="img" src={group.items[0].image} alt="" sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} />
-        )}
-      </Box>
-      <Typography sx={{ flex: 1, minWidth: 0, fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.3, color: '#222' }}>{group.name}</Typography>
+// 오른쪽 2차 분류 1개: 사진 + 이름 (누르면 그 분류 페이지로 이동)
+const Level2Item = ({ item, onSelect }) => (
+  <ButtonBase
+    onClick={onSelect}
+    sx={{
+      width: '100%',
+      height: ITEM_HEIGHT,
+      justifyContent: 'flex-start',
+      gap: 1.5,
+      px: 1,
+      borderRadius: 1.5,
+      textAlign: 'left',
+      transition: 'background-color .15s',
+      '& .item-name': { transition: 'color .15s' },
+      // 마우스 오버: 연회색 배경 + 이름만 주황색으로 포인트
+      '&:hover, &:focus-visible': {
+        bgcolor: ITEM_HOVER_BG,
+        '& .item-name': { color: 'primary.main' },
+      },
+    }}
+  >
+    <CategoryThumb src={item.image} width={ITEM_THUMB_WIDTH} />
+    <Box
+      component="span"
+      className="item-name"
+      // 긴 이름은 2줄까지만 (넘치면 …), 전체 이름은 마우스를 올리면 보임
+      title={item.name}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        fontSize: '0.875rem',
+        fontWeight: 500,
+        lineHeight: 1.4,
+        color: '#333',
+        wordBreak: 'keep-all',
+        display: '-webkit-box',
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: 'vertical',
+        overflow: 'hidden',
+      }}
+    >
+      {item.name}
     </Box>
-
-    {group.items.map((item) => (
-      <ButtonBase
-        key={item.id}
-        onClick={onSelect}
-        sx={{
-          width: '100%',
-          height: ITEM_HEIGHT,
-          justifyContent: 'flex-start',
-          gap: 1.5,
-          px: 1,
-          // 마우스 오버 배경이 제목 구분선과 같은 폭에 맞도록 좌우를 살짝 넓힘
-          mx: -1,
-          boxSizing: 'content-box',
-          borderRadius: 1,
-          textAlign: 'left',
-          transition: 'background-color .15s',
-          '& .item-name': { transition: 'color .15s' },
-          // 마우스 오버: 연한 회색 배경 + 이름만 주황색으로 포인트
-          '&:hover, &:focus-visible': {
-            bgcolor: ITEM_HOVER_BG,
-            '& .item-name': { color: 'primary.main' },
-          },
-        }}
-      >
-        {/* 사진 영역: 모든 항목이 같은 크기, 사진은 비율을 지키며 안에 맞춤 */}
-        <Box sx={{ width: THUMB_WIDTH, height: THUMB_HEIGHT, flexShrink: 0, borderRadius: 1, bgcolor: '#F7F8FA', overflow: 'hidden' }}>
-          {item.image && (
-            <Box component="img" src={item.image} alt="" sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', mixBlendMode: 'multiply' }} />
-          )}
-        </Box>
-        <Box
-          component="span"
-          className="item-name"
-          sx={{ flex: 1, minWidth: 0, fontSize: '0.875rem', fontWeight: 500, lineHeight: 1.35, color: '#333', wordBreak: 'keep-all' }}
-        >
-          {item.name}
-        </Box>
-      </ButtonBase>
-    ))}
-  </Box>
+  </ButtonBase>
 )
 
 // 세부 분류가 아직 없는 분류에서 오른쪽에 보여주는 안내
@@ -136,20 +126,33 @@ const EmptyState = ({ category, onSelect }) => (
 // 상단 '전체 카테고리' 메가메뉴 (검정 메뉴 바 바로 아래로 펼쳐짐)
 // 레퍼런스: 이미지/래퍼런스_2차 카테고리.png
 // 왼쪽: 1차 분류 목록 (마우스를 올리거나 Tab으로 이동하면 오른쪽 내용이 바뀜, 누르면 그 분류로 이동)
-// 오른쪽: 선택한 분류의 경로·제목·대표 이미지 + 2차/3차 분류
+// 오른쪽: 선택한 분류의 경로·제목·대표 이미지 + 2차 분류 목록 (누르면 그 2차 분류 페이지로 이동)
 const CategoryMegaMenu = ({ onClose, onSelectCategory }) => {
   const { notify } = useShop()
+  const navigate = useNavigate()
   const [activeId, setActiveId] = useState(DEFAULT_ACTIVE_ID)
   const active = MEGA_MENU_CATEGORIES.find((category) => category.id === activeId) ?? MEGA_MENU_CATEGORIES[0]
-  const bannerImage = findCategoryImage(active.categoryId)
+  const level2List = getLevel2Categories(active.sourceId)
 
-  const select = (category) => {
+  const openLevel2 = (level2Id) => {
     onClose()
+    navigate(`/category/${level2Id}`)
+  }
+
+  // 1차 분류를 누르면: 사이트 분류가 있으면 그 상품 목록, 없으면 첫 번째 2차 분류 페이지, 둘 다 없으면 안내
+  const select = (category) => {
     if (category.categoryId) {
+      onClose()
       onSelectCategory(category.categoryId)
-    } else {
-      notify(`'${category.name}' 분류는 준비 중이에요. 대표전화 ${COMPANY_INFO.tel}로 문의해 주세요.`, 'info')
+      return
     }
+    const firstLevel2 = getLevel2Categories(category.sourceId)[0]
+    if (firstLevel2) {
+      openLevel2(firstLevel2.id)
+      return
+    }
+    onClose()
+    notify(`'${category.name}' 분류는 준비 중이에요. 대표전화 ${COMPANY_INFO.tel}로 문의해 주세요.`, 'info')
   }
 
   return (
@@ -231,60 +234,54 @@ const CategoryMegaMenu = ({ onClose, onSelectCategory }) => {
 
       {/* 오른쪽: 선택한 분류 내용 */}
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', bgcolor: '#fff' }}>
-        {/* 경로 + 제목 + 대표 이미지 (오른쪽으로 갈수록 연한 주황빛) */}
-        <Box
-          sx={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            minHeight: 76,
-            px: 3.5,
-            background: `linear-gradient(90deg, #fff 45%, ${ACCENT_BG} 100%)`,
-            borderBottom: LINE,
-            overflow: 'hidden',
-          }}
-        >
-          <Box sx={{ position: 'relative', zIndex: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, fontSize: '0.6875rem', color: 'text.secondary' }}>
-              <HomeOutlinedIcon sx={{ fontSize: 14 }} />
-              <Box component="span" sx={{ ml: 0.25 }}>
-                홈
-              </Box>
-              <ChevronRightIcon sx={{ fontSize: 14 }} />
-              {active.name}
+        {/* 제목 영역: 경로(홈 > 분류) + 주황 세로 바와 제목 + 아래 연회색 구분선
+            흰 바탕에 장식 없이, 주황색은 세로 바에만 씀. 높이는 기존과 같은 76px(위아래 14px + 경로 16px + 간격 8px + 제목 24px)
+            왼쪽 여백(28px)은 아래 2차 분류 사진의 왼쪽 끝과 맞춤 */}
+        <Box sx={{ px: 3.5, py: 1.75, bgcolor: '#fff', borderBottom: LINE }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, height: 16, fontSize: '0.6875rem', color: 'text.secondary' }}>
+            <HomeOutlinedIcon sx={{ fontSize: 14 }} />
+            <Box component="span" sx={{ ml: 0.25 }}>
+              홈
             </Box>
-            <Typography sx={{ mt: 0.75, display: 'flex', alignItems: 'center', gap: 1, fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.2 }}>
-              <Box component="span" sx={{ width: 4, height: 18, borderRadius: 1, bgcolor: 'primary.main' }} />
+            <ChevronRightIcon sx={{ fontSize: 14 }} />
+            {active.name}
+          </Box>
+          <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1.25, height: 24 }}>
+            <Box component="span" sx={{ width: 4, height: 18, borderRadius: 1, bgcolor: 'primary.main', flexShrink: 0 }} />
+            <Typography component="h2" sx={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.2, color: '#222' }}>
               {active.name}
             </Typography>
+            {/* 짧은 설명: 세부 분류 수 (없으면 표시하지 않음) */}
+            {level2List.length > 0 && (
+              <Typography component="span" sx={{ ml: 0.5, fontSize: '0.8125rem', color: 'text.secondary' }}>
+                세부 분류 {level2List.length}개
+              </Typography>
+            )}
           </Box>
-          {bannerImage && (
-            <Box
-              sx={{
-                position: 'absolute',
-                right: 24,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: 60,
-                height: 60,
-                borderRadius: '50%',
-                bgcolor: '#fff',
-                boxShadow: '0 4px 14px rgba(242, 106, 27, 0.18)',
-                overflow: 'hidden',
-              }}
-            >
-              <Box component="img" src={bannerImage} alt="" sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
-            </Box>
-          )}
         </Box>
 
-        {/* 2차/3차 분류 (넘치면 이 안에서만 스크롤) */}
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 3.5, py: 3 }}>
-          {active.groups ? (
-            // 3열 유지, 열 너비는 똑같이 나누고 가로·세로 간격을 32px로 통일
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', columnGap: 4, rowGap: 4, alignItems: 'start' }}>
-              {active.groups.map((group) => (
-                <SubGroup key={group.id} group={group} onSelect={() => select(active)} />
+        {/* 2차 분류 (넘치면 이 안에서만 스크롤)
+            scrollbarGutter: 스크롤바 자리를 항상 비워 둬서 스크롤바가 항목 위에 겹치지 않음 (스크롤이 생겨도 정렬이 안 흔들림)
+            아래 여백을 넉넉히 둬서 마지막 줄이 메뉴 끝에 붙지 않게 함 */}
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            scrollbarGutter: 'stable',
+            scrollbarWidth: 'thin',
+            scrollbarColor: '#D1D5DB transparent',
+            pl: 2.5,
+            pr: 1.5,
+            pt: 2,
+            pb: 4,
+          }}
+        >
+          {level2List.length > 0 ? (
+            // 3열, 열 너비는 똑같이 나누고 가로·세로 간격을 8px로 통일
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, alignItems: 'center' }}>
+              {level2List.map((item) => (
+                <Level2Item key={item.id} item={item} onSelect={() => openLevel2(item.id)} />
               ))}
             </Box>
           ) : (
