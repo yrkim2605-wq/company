@@ -1,14 +1,176 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Box, ButtonBase, Container, Typography } from '@mui/material'
+import { Box, ButtonBase, CircularProgress, Container, IconButton, Pagination, Typography } from '@mui/material'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import CloseIcon from '@mui/icons-material/Close'
+import GridViewIcon from '@mui/icons-material/GridView'
+import ViewListIcon from '@mui/icons-material/ViewList'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
+import { BrandLabel } from '../components/category/FilterSidebar'
+import ListProductCard from '../components/category/ListProductCard'
 import CategoryCards from '../components/home/CategoryCards'
 import CategoryThumb from '../components/common/CategoryThumb'
+import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
-import { COMPANY_INFO } from '../constants/siteData'
+import { BRANDS, COMPANY_INFO } from '../constants/siteData'
+import useCategoryGroupProducts from '../hooks/useCategoryGroupProducts'
 import usePageTitle from '../hooks/usePageTitle'
 
+const LINE = '1px solid #D1D5DB'
 const THUMB_WIDTH = 132 // 2차 분류 사진 너비 (높이는 비율에 맞춰 약 51px)
+
+// 작은 선택창 (브라우저 기본 select)
+const SmallSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
+  <Box
+    component="select"
+    aria-label={label}
+    value={value}
+    onChange={onChange}
+    sx={{
+      minWidth,
+      maxWidth: 240,
+      height: 28,
+      px: 1,
+      border: LINE,
+      borderRadius: 1,
+      bgcolor: '#fff',
+      font: 'inherit',
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      cursor: 'pointer',
+      '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+    }}
+  >
+    {options.map((option) => (
+      <option key={option.value} value={option.value}>
+        {option.label}
+      </option>
+    ))}
+  </Box>
+)
+
+// 상품 위 필터 전용 선택창 (알약 모양, 값을 고르면 주황색으로 강조)
+const FilterSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
+  <Box
+    component="select"
+    aria-label={label}
+    value={value}
+    onChange={onChange}
+    sx={{
+      minWidth,
+      maxWidth: 240,
+      height: 34,
+      px: 1.5,
+      border: '1px solid #E5E7EB',
+      borderRadius: 999,
+      bgcolor: value ? '#FFF4ED' : '#fff',
+      color: value ? 'primary.main' : 'inherit',
+      font: 'inherit',
+      fontSize: '0.8125rem',
+      fontWeight: value ? 700 : 500,
+      cursor: 'pointer',
+      transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+      boxShadow: '0 1px 2px rgba(17,24,39,0.04)',
+      '&:hover': { borderColor: 'primary.main' },
+      '&:focus-visible': { outline: 'none', borderColor: 'primary.main', boxShadow: '0 0 0 3px rgba(242,106,27,0.15)' },
+    }}
+  >
+    {options.map((option) => (
+      <option key={option.value} value={option.value}>
+        {option.label}
+      </option>
+    ))}
+  </Box>
+)
+
+// 선택한 조건 (주황 알약, X를 누르면 해제)
+const SelectedChips = ({ filters, selected, onToggle }) => {
+  const chips = filters.flatMap((filter) =>
+    (selected[filter.key] ?? [])
+      .map((value) => ({ filter, option: filter.options.find((option) => option.value === value) }))
+      .filter(({ option }) => option),
+  )
+
+  if (chips.length === 0) return null
+
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+      {chips.map(({ filter, option }) => (
+        <Box
+          key={`${filter.key}-${option.value}`}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.5,
+            height: 30,
+            pl: 1.5,
+            pr: 0.5,
+            borderRadius: 999,
+            bgcolor: 'primary.main',
+            color: '#fff',
+            fontSize: '0.8125rem',
+            fontWeight: 700,
+            boxShadow: '0 2px 6px rgba(242,106,27,0.25)',
+          }}
+        >
+          {filter.key === 'brand' ? <BrandLabel option={option} height={13} /> : option.label}
+          <IconButton
+            size="small"
+            aria-label={`${option.label} 조건 해제`}
+            onClick={() => onToggle(filter.key, option.value)}
+            sx={{ p: 0.25, color: '#fff', '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' } }}
+          >
+            <CloseIcon sx={{ fontSize: 15 }} />
+          </IconButton>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+// 레퍼런스(이미지/시안 1 사본 60.jpg)의 필터 항목: 제조사 다음에 측정범위·분해능·방수기능·데이터출력
+// (이 사양을 가진 상품이 있는 2차 분류만 해당 필터에 걸림. 값은 constants/categoryList.js의 4010 정의와 같음)
+const STATIC_FILTER_DEFS = {
+  range: {
+    label: '측정범위',
+    options: [
+      { value: '0-150', label: '0 - 150 mm' },
+      { value: '150-300', label: '150 - 300 mm' },
+      { value: '300+', label: '300 mm 이상' },
+    ],
+  },
+  resolution: {
+    label: '분해능',
+    options: [
+      { value: '0.001', label: '0.001 mm' },
+      { value: '0.0001', label: '0.0001 mm' },
+    ],
+  },
+  waterproof: {
+    label: '방수기능',
+    options: [
+      { value: 'yes', label: '방수' },
+      { value: 'no', label: '미방수' },
+    ],
+  },
+  output: {
+    label: '데이터 출력',
+    options: [
+      { value: 'yes', label: '출력 (SPC)' },
+      { value: 'no', label: '미출력' },
+    ],
+  },
+}
+
+// 가격문의(null) 상품은 가격순 정렬에서 맨 뒤로
+const sortProducts = (products, sort) => {
+  const sorted = [...products]
+  const priceOf = (product, fallback) => product.price ?? fallback
+  if (sort === 'price-asc') sorted.sort((a, b) => priceOf(a, Infinity) - priceOf(b, Infinity))
+  if (sort === 'price-desc') sorted.sort((a, b) => priceOf(b, -Infinity) - priceOf(a, -Infinity))
+  if (sort === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+  return sorted
+}
 
 // 2차 분류 카드 1장: 사진 + 이름 + 상품 수 (누르면 그 2차 분류 페이지로)
 const Level2Card = ({ item, onSelect }) => (
@@ -50,16 +212,205 @@ const Level2Card = ({ item, onSelect }) => (
   </ButtonBase>
 )
 
-// 1차 분류 페이지: 그 아래 2차 분류 목록. 주소: #/categories/{1차 분류 번호}
+// 이 1차 분류에 속한 2차 분류 전체의 상품을 한 번에 보여주는 '전체 상품' 영역 (2차 분류 목록 아래)
+const GroupProductSection = ({ status, allProducts }) => {
+  const [selected, setSelected] = useState({})
+  const [sort, setSort] = useState('popular')
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [view, setView] = useState('grid')
+  const [isStuck, setIsStuck] = useState(false)
+  const sentinelRef = useRef(null)
+
+  // 필터 줄 바로 위에 둔 '감시용' 요소가 화면 맨 위(0px)를 넘어가면(= 필터 줄이 맨 위에 붙으면) isStuck을 true로
+  useEffect(() => {
+    const checkStuck = () => {
+      const rect = sentinelRef.current?.getBoundingClientRect()
+      if (rect) setIsStuck(rect.top <= 0)
+    }
+    checkStuck()
+    window.addEventListener('scroll', checkStuck, { passive: true })
+    window.addEventListener('resize', checkStuck)
+    return () => {
+      window.removeEventListener('scroll', checkStuck)
+      window.removeEventListener('resize', checkStuck)
+    }
+  }, [])
+
+  // 필터 종류·옵션은 전체 상품 기준으로 정함
+  // 제조사는 실제 있는 값만, 나머지(측정범위·분해능·방수기능·데이터출력)는 그 사양을 가진 상품이 있을 때만 보여줌
+  const filters = useMemo(() => {
+    const brands = [...new Set(allProducts.map((product) => product.brand).filter(Boolean))]
+    const brandFilter = {
+      key: 'brand',
+      label: '제조사',
+      options: brands.map((brand) => ({ value: brand, label: BRANDS.find((item) => item.id === brand)?.name ?? brand, logo: brand })),
+    }
+    const staticFilters = Object.entries(STATIC_FILTER_DEFS).map(([key, def]) => ({
+      key,
+      label: def.label,
+      options: def.options.filter((option) => allProducts.some((product) => product[key] === option.value)),
+    }))
+    return [brandFilter, ...staticFilters].filter((filter) => filter.options.length > 0)
+  }, [allProducts])
+
+  const filtered = useMemo(() => {
+    const matched = allProducts.filter((product) =>
+      Object.entries(selected).every(([key, values]) => values.length === 0 || values.includes(product[key])),
+    )
+    return sortProducts(matched, sort)
+  }, [allProducts, selected, sort])
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+
+  // 드롭다운 하나당 값 하나만 고를 수 있음 (왼쪽 체크박스 필터 대신 상품 위 드롭다운으로)
+  const setFilterValue = (key, value) => {
+    setSelected((prev) => ({ ...prev, [key]: value ? [value] : [] }))
+    setCurrentPage(1)
+  }
+
+  if (status === 'loading') {
+    return (
+      <Box sx={{ py: 10, display: 'flex', justifyContent: 'center' }}>
+        <CircularProgress size={28} />
+      </Box>
+    )
+  }
+
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Box ref={sentinelRef} />
+      <Box
+        sx={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 2,
+          width: isStuck ? '100vw' : 'auto',
+          ml: isStuck ? 'calc(50% - 50vw)' : 0,
+          bgcolor: isStuck ? '#fff' : 'transparent',
+          boxShadow: isStuck ? '0 4px 16px rgba(17,24,39,0.06)' : 'none',
+        }}
+      >
+        <Container
+          maxWidth="lg"
+          disableGutters={!isStuck}
+          sx={{
+            py: 1.5,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.25,
+          }}
+        >
+          {filters.length > 0 && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              {filters.map((filter) => (
+                <FilterSelect
+                  key={filter.key}
+                  label={filter.label}
+                  value={selected[filter.key]?.[0] ?? ''}
+                  options={[{ value: '', label: filter.label }, ...filter.options]}
+                  onChange={(event) => setFilterValue(filter.key, event.target.value)}
+                  minWidth={110}
+                />
+              ))}
+            </Box>
+          )}
+
+          {filters.some((filter) => (selected[filter.key]?.length ?? 0) > 0) && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              <SelectedChips filters={filters} selected={selected} onToggle={(key) => setFilterValue(key, '')} />
+            </Box>
+          )}
+        </Container>
+      </Box>
+
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mt: 3, mb: 1.5 }}>
+        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+          총 <Box component="strong" sx={{ color: 'text.primary' }}>{filtered.length}</Box>개 제품
+        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <SmallSelect label="정렬" value={sort} options={SORT_OPTIONS} onChange={(event) => setSort(event.target.value)} />
+          <SmallSelect
+            label="한 번에 보기"
+            value={pageSize}
+            options={PAGE_SIZE_OPTIONS.map((size) => ({ value: size, label: `${size}개씩 보기` }))}
+            onChange={(event) => {
+              setPageSize(Number(event.target.value))
+              setCurrentPage(1)
+            }}
+          />
+          <Box role="group" aria-label="보기 방식" sx={{ display: 'flex', border: LINE, borderRadius: 1, overflow: 'hidden' }}>
+            {[
+              { value: 'grid', label: '바둑판으로 보기', Icon: GridViewIcon },
+              { value: 'list', label: '목록으로 보기', Icon: ViewListIcon },
+            ].map(({ value, label, Icon }) => (
+              <IconButton
+                key={value}
+                aria-label={label}
+                aria-pressed={view === value}
+                onClick={() => setView(value)}
+                sx={{
+                  p: 0.375,
+                  borderRadius: 0,
+                  bgcolor: view === value ? 'primary.main' : '#fff',
+                  color: view === value ? '#fff' : 'text.secondary',
+                  '&:hover': { bgcolor: view === value ? 'primary.dark' : '#F5F6F7' },
+                }}
+              >
+                <Icon sx={{ fontSize: 18 }} />
+              </IconButton>
+            ))}
+          </Box>
+        </Box>
+      </Box>
+
+      {visible.length === 0 ? (
+        <Box sx={{ py: 8, textAlign: 'center', border: LINE, borderRadius: 2, color: 'text.secondary', fontSize: '0.875rem' }}>
+          조건에 맞는 제품이 없어요. 조건을 바꾸거나 초기화해 보세요.
+        </Box>
+      ) : (
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: view === 'list' ? '1fr' : { xs: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(4, 1fr)' },
+            gap: { xs: 1.5, md: 2 },
+          }}
+        >
+          {visible.map((product) => (
+            <ListProductCard key={product.id} product={product} view={view} />
+          ))}
+        </Box>
+      )}
+
+      {pageCount > 1 && (
+        <Pagination
+          count={pageCount}
+          page={currentPage}
+          onChange={(_, value) => setCurrentPage(value)}
+          color="primary"
+          shape="rounded"
+          sx={{ mt: 4, display: 'flex', justifyContent: 'center' }}
+        />
+      )}
+    </Box>
+  )
+}
+
+// 1차 분류 페이지: 그 아래 2차 분류 목록 + 전체 상품. 주소: #/categories/{1차 분류 번호}
 // 홈 화면·상세 페이지 위쪽의 분류 카드를 누르면 여기로 옴
 const CategoryGroupPage = ({ onHome }) => {
   const { sourceId } = useParams()
   const navigate = useNavigate()
   const level1 = MEGA_MENU_CATEGORIES.find((category) => category.sourceId === sourceId)
+  const level2List = getLevel2Categories(sourceId)
+
+  // 아래 '전체 상품' 영역에서 쓸, 이 1차 분류의 2차 분류 전체 상품을 한 번에 불러옴
+  const { status: productsStatus, products: allProducts } = useCategoryGroupProducts(level2List.map((item) => item.id))
+
   usePageTitle(`${level1?.name ?? '분류'} | DMNS 덕명눈솔`)
 
   if (!level1) return <Navigate to="/" replace />
-  const level2List = getLevel2Categories(sourceId)
 
   const goHome = () => {
     onHome()
@@ -102,6 +453,18 @@ const CategoryGroupPage = ({ onHome }) => {
             <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>세부 분류를 준비하고 있어요</Typography>
             <Typography sx={{ fontSize: '0.875rem' }}>궁금한 상품은 대표전화 {COMPANY_INFO.tel}로 문의해 주세요.</Typography>
           </Box>
+        )}
+
+        {level2List.length > 0 && (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: { xs: 5, md: 6 }, pb: 2, mb: 3, borderBottom: '1px solid #EEF0F2' }}>
+              <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
+              <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
+                전체 상품
+              </Typography>
+            </Box>
+            <GroupProductSection status={productsStatus} allProducts={allProducts} />
+          </>
         )}
       </Container>
     </>

@@ -5,7 +5,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
 import GridViewIcon from '@mui/icons-material/GridView'
 import ViewListIcon from '@mui/icons-material/ViewList'
-import FilterSidebar, { BrandLabel } from '../components/category/FilterSidebar'
+import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
 import CategoryThumb from '../components/common/CategoryThumb'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
@@ -38,6 +38,40 @@ const SmallSelect = ({ label, value, options, onChange, minWidth = 110 }) => (
       fontWeight: 500,
       cursor: 'pointer',
       '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+    }}
+  >
+    {options.map((option) => (
+      <option key={option.value} value={option.value}>
+        {option.label}
+      </option>
+    ))}
+  </Box>
+)
+
+// 상품 위 필터 전용 선택창 (알약 모양, 값을 고르면 주황색으로 강조)
+const FilterSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
+  <Box
+    component="select"
+    aria-label={label}
+    value={value}
+    onChange={onChange}
+    sx={{
+      minWidth,
+      maxWidth: 240,
+      height: 34,
+      px: 1.5,
+      border: '1px solid #E5E7EB',
+      borderRadius: 999,
+      bgcolor: value ? '#FFF4ED' : '#fff',
+      color: value ? 'primary.main' : 'inherit',
+      font: 'inherit',
+      fontSize: '0.8125rem',
+      fontWeight: value ? 700 : 500,
+      cursor: 'pointer',
+      transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+      boxShadow: '0 1px 2px rgba(17,24,39,0.04)',
+      '&:hover': { borderColor: 'primary.main' },
+      '&:focus-visible': { outline: 'none', borderColor: 'primary.main', boxShadow: '0 0 0 3px rgba(242,106,27,0.15)' },
     }}
   >
     {options.map((option) => (
@@ -160,35 +194,42 @@ const SelectedChips = ({ filters, selected, onToggle }) => {
       .filter(({ option }) => option),
   )
 
+  if (chips.length === 0) return null
+
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
-      <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, whiteSpace: 'nowrap' }}>선택한 조건</Typography>
-      <Box sx={{ flex: 1, minHeight: 44, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, px: 1, py: 0.5, bgcolor: '#F1F2F4', borderRadius: 1.5 }}>
-        {chips.length === 0 && <Typography sx={{ px: 1, fontSize: '0.8125rem', color: 'text.secondary' }}>왼쪽 제품검색이나 세부 분류에서 조건을 골라 보세요.</Typography>}
-        {chips.map(({ filter, option }) => (
-          <Box
-            key={`${filter.key}-${option.value}`}
-            sx={{ display: 'flex', alignItems: 'center', gap: 0.5, height: 30, pl: 1.5, pr: 0.5, borderRadius: 999, bgcolor: '#FFD9C2', color: 'primary.main', fontSize: '0.8125rem', fontWeight: 700 }}
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+      {chips.map(({ filter, option }) => (
+        <Box
+          key={`${filter.key}-${option.value}`}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.5,
+            height: 30,
+            pl: 1.5,
+            pr: 0.5,
+            borderRadius: 999,
+            bgcolor: 'primary.main',
+            color: '#fff',
+            fontSize: '0.8125rem',
+            fontWeight: 700,
+            boxShadow: '0 2px 6px rgba(242,106,27,0.25)',
+          }}
+        >
+          {filter.key === 'brand' ? <BrandLabel option={option} height={13} /> : option.label}
+          <IconButton
+            size="small"
+            aria-label={`${option.label} 조건 해제`}
+            onClick={() => onToggle(filter.key, option.value)}
+            sx={{ p: 0.25, color: '#fff', '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' } }}
           >
-            {filter.key === 'brand' ? <BrandLabel option={option} height={13} /> : option.label}
-            <IconButton size="small" aria-label={`${option.label} 조건 해제`} onClick={() => onToggle(filter.key, option.value)} sx={{ p: 0.25, color: 'primary.main' }}>
-              <CloseIcon sx={{ fontSize: 15 }} />
-            </IconButton>
-          </Box>
-        ))}
-      </Box>
+            <CloseIcon sx={{ fontSize: 15 }} />
+          </IconButton>
+        </Box>
+      ))}
     </Box>
   )
 }
-
-// 필터 옆 숫자: 각 조건에 해당하는 상품 수
-const countOptions = (filters, products) =>
-  Object.fromEntries(
-    filters.map((filter) => [
-      filter.key,
-      Object.fromEntries(filter.options.map((option) => [option.value, products.filter((product) => product[filter.key] === option.value).length])),
-    ]),
-  )
 
 // 가격문의(null) 상품은 가격순 정렬에서 맨 뒤로
 const sortProducts = (products, sort) => {
@@ -214,8 +255,6 @@ const CategoryList = ({ page, onHome }) => {
   const chipFilters = [subFilter, ...page.filters]
   const subId = selected[SUB_KEY]?.[0] ?? null
 
-  const counts = useMemo(() => countOptions(page.filters, page.products), [page])
-
   // 같은 묶음 안에서는 '또는', 다른 묶음끼리는 '그리고'로 거름
   const filtered = useMemo(() => {
     const matched = page.products.filter((product) =>
@@ -227,11 +266,9 @@ const CategoryList = ({ page, onHome }) => {
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
-  const toggleOption = (key, value) => {
-    setSelected((prev) => {
-      const values = prev[key] ?? []
-      return { ...prev, [key]: values.includes(value) ? values.filter((item) => item !== value) : [...values, value] }
-    })
+  // 드롭다운 하나당 값 하나만 고를 수 있음 (왼쪽 체크박스 필터 대신 상품 위 드롭다운으로)
+  const setFilterValue = (key, value) => {
+    setSelected((prev) => ({ ...prev, [key]: value ? [value] : [] }))
     setCurrentPage(1)
   }
 
@@ -241,10 +278,7 @@ const CategoryList = ({ page, onHome }) => {
     setCurrentPage(1)
   }
 
-  const resetFilters = () => {
-    setSelected({})
-    setCurrentPage(1)
-  }
+  const clearChip = (key) => (key === SUB_KEY ? selectSub(null) : setFilterValue(key, ''))
 
   // HOME을 누르면 홈 화면 처음 상태로
   const goHome = () => {
@@ -256,27 +290,39 @@ const CategoryList = ({ page, onHome }) => {
     <Container maxWidth="lg" sx={{ pt: { xs: 2, md: 3 }, pb: { xs: 6, md: 10 } }}>
       <Breadcrumb page={page} subId={subId} onHome={goHome} onSelectSub={selectSub} />
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '240px minmax(0, 1fr)' }, gap: { xs: 3, md: 4 }, mt: { xs: 2.5, md: 3.5 }, alignItems: 'start' }}>
-        <FilterSidebar filters={page.filters} selected={selected} counts={counts} onToggle={toggleOption} onReset={resetFilters} />
+      <Box sx={{ mt: { xs: 2.5, md: 3.5 } }}>
+        <Typography
+          variant="h2"
+          component="h1"
+          sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5, fontSize: { xs: '1.125rem', md: '1.25rem' } }}
+        >
+          <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
+          {page.title}
+        </Typography>
 
-        <Box sx={{ minWidth: 0 }}>
-          <Typography
-            variant="h2"
-            component="h1"
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5, fontSize: { xs: '1.125rem', md: '1.25rem' } }}
-          >
-            <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
-            {page.title}
-          </Typography>
+        <SubCategoryArea page={page} subId={subId} onSelectSub={selectSub} />
 
-          <SubCategoryArea page={page} subId={subId} onSelectSub={selectSub} />
-
-          <Box sx={{ mt: 3 }}>
-            <SelectedChips filters={chipFilters} selected={selected} onToggle={toggleOption} />
+        {page.filters.length > 0 && (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 3 }}>
+            {page.filters.map((filter) => (
+              <FilterSelect
+                key={filter.key}
+                label={filter.label}
+                value={selected[filter.key]?.[0] ?? ''}
+                options={[{ value: '', label: filter.label }, ...filter.options]}
+                onChange={(event) => setFilterValue(filter.key, event.target.value)}
+                minWidth={110}
+              />
+            ))}
           </Box>
+        )}
 
-          {/* 상품 수 + 정렬 · 개수 · 보기 방식 */}
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mt: 3, mb: 1.5 }}>
+        <Box sx={{ mt: 1.5 }}>
+          <SelectedChips filters={chipFilters} selected={selected} onToggle={clearChip} />
+        </Box>
+
+        {/* 상품 수 + 정렬 · 개수 · 보기 방식 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mt: 3, mb: 1.5 }}>
             <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
               총 <Box component="strong" sx={{ color: 'text.primary' }}>{filtered.length}</Box>개 제품
             </Typography>
@@ -347,13 +393,13 @@ const CategoryList = ({ page, onHome }) => {
               sx={{ mt: 4, display: 'flex', justifyContent: 'center' }}
             />
           )}
-        </Box>
       </Box>
     </Container>
   )
 }
 
 // 주소(#/category/2차 분류 번호)로 페이지 데이터를 찾음. 없는 분류면 홈으로
+
 const CategoryListPage = ({ onHome }) => {
   const { listId } = useParams()
   const { status, page } = useCategoryPage(listId)
