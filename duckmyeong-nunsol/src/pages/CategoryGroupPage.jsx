@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Box, ButtonBase, CircularProgress, Container, IconButton, Pagination, Typography } from '@mui/material'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
@@ -18,6 +18,11 @@ import usePageTitle from '../hooks/usePageTitle'
 
 const LINE = '1px solid #D1D5DB'
 const THUMB_WIDTH = 132 // 2차 분류 사진 너비 (높이는 비율에 맞춰 약 51px)
+
+// 시험 배치(외측 마이크로미터)용: 2차 분류별로 대표 상품 사진에서 측정 조(jaw) 부분만 미리 잘라둔 사진
+// (assets/category/zoom/{2차 분류 번호}.jpg|png). 없으면 null → 기존 방식(CategoryThumb)으로 대신 보여줌
+const ZOOM_IMAGES = import.meta.glob('../assets/category/zoom/*.{jpg,png}', { eager: true, import: 'default' })
+const getZoomImage = (id) => ZOOM_IMAGES[`../assets/category/zoom/${id}.jpg`] ?? ZOOM_IMAGES[`../assets/category/zoom/${id}.png`] ?? null
 
 // 작은 선택창 (브라우저 기본 select)
 const SmallSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
@@ -172,8 +177,62 @@ const sortProducts = (products, sort) => {
   return sorted
 }
 
+// 시험 배치: '외측 마이크로미터'(1차 분류번호 40)만 대표 이미지는 작게, 5칸, 이름 중복 글자 삭제, 시리즈 코드는 보조 정보로 표시
+const MICROMETER_TRIAL_SOURCE_ID = '40'
+const TRIAL_THUMB_WIDTH = 56 // 시험 배치는 사진을 작게 (원래 THUMB_WIDTH의 절반 이하)
+
+// 2차 분류 이름에서 1차 분류와 겹치는 글자(예: '마이크로미터')를 뺌
+const stripDuplicateWord = (name, word) => name.replace(new RegExp(`\\s*${word}\\s*`, 'g'), ' ').trim() || name
+
+// 실제 보이는 칸 너비(px)를 재서, 코드가 중간에 잘리지 않도록 온전히 들어가는 것까지만 넣고 뒤에 '…'을 붙임
+// (글자 수로 어림잡으면 카드 너비가 바뀔 때(화면 크기별 칸 수가 다름) 안 맞을 수 있어서 직접 캔버스로 글자 폭을 잼)
+let measureCanvas = null
+const fitSeriesCodeText = (codes, maxWidth, font) => {
+  if (codes.length === 0) return ''
+  measureCanvas ??= document.createElement('canvas')
+  const ctx = measureCanvas.getContext('2d')
+  ctx.font = font
+  let result = codes[0]
+  for (let i = 1; i < codes.length; i += 1) {
+    const next = `${result}, ${codes[i]}`
+    if (ctx.measureText(next).width > maxWidth) return `${result} …`
+    result = next
+  }
+  return result
+}
+
+// 그 2차 분류 상품들의 코드를 한 줄 보조 정보로 (다 안 들어가면 코드 단위로만 줄이고 …을 붙임)
+const SeriesCode = ({ codes }) => {
+  const ref = useRef(null)
+  const [text, setText] = useState('')
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || codes.length === 0) {
+      setText('')
+      return undefined
+    }
+    const measure = () => {
+      const font = window.getComputedStyle(el).font
+      setText(fitSeriesCodeText(codes, el.clientWidth, font))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [codes])
+
+  // 코드가 없어도 이 줄 높이만큼은 그대로 차지하게 함 (카드마다 높이가 들쭉날쭉해지지 않도록)
+  return (
+    <Typography ref={ref} sx={{ mt: 0.125, fontSize: '0.6875rem', color: 'text.disabled', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+      {text || ' '}
+    </Typography>
+  )
+}
+
 // 2차 분류 카드 1장: 사진 + 이름 + 상품 수 (누르면 그 2차 분류 페이지로)
-const Level2Card = ({ item, onSelect }) => (
+// isTrial이면: 사진을 작게 / 이름 중복 글자 삭제 / 상품 수 아래에 상품 코드(시리즈 코드)를 보조 정보로 추가
+const Level2Card = ({ item, onSelect, isTrial, codes }) => (
   <ButtonBase
     onClick={onSelect}
     sx={{
@@ -182,6 +241,8 @@ const Level2Card = ({ item, onSelect }) => (
       justifyContent: 'flex-start',
       gap: 2,
       width: '100%',
+      minWidth: 0,
+      height: isTrial ? 88 : 'auto',
       minHeight: 84,
       px: 2,
       py: 1.5,
@@ -199,14 +260,33 @@ const Level2Card = ({ item, onSelect }) => (
       },
     }}
   >
-    <CategoryThumb src={item.image} width={THUMB_WIDTH} />
+    {isTrial ? (
+      <Box
+        component="img"
+        src={getZoomImage(item.id) ?? item.image}
+        alt=""
+        sx={{ width: TRIAL_THUMB_WIDTH, height: TRIAL_THUMB_WIDTH, flexShrink: 0, objectFit: 'contain', borderRadius: 0.75, bgcolor: '#fff' }}
+      />
+    ) : (
+      <CategoryThumb src={item.image} width={THUMB_WIDTH} />
+    )}
     <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
-        {item.name}
+      <Typography
+        className="item-name"
+        sx={{
+          fontSize: '0.9375rem',
+          fontWeight: 700,
+          lineHeight: 1.4,
+          wordBreak: 'keep-all',
+          ...(isTrial && { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
+        }}
+      >
+        {isTrial ? stripDuplicateWord(item.name, '마이크로미터') : item.name}
       </Typography>
       <Typography sx={{ mt: 0.25, fontSize: '0.75rem', color: 'text.secondary' }}>
         {item.productCount > 0 ? `상품 ${item.productCount.toLocaleString()}개` : '상품 준비 중'}
       </Typography>
+      {isTrial && <SeriesCode codes={codes} />}
     </Box>
     <ChevronRightIcon sx={{ color: 'text.disabled', flexShrink: 0 }} />
   </ButtonBase>
@@ -404,9 +484,21 @@ const CategoryGroupPage = ({ onHome }) => {
   const navigate = useNavigate()
   const level1 = MEGA_MENU_CATEGORIES.find((category) => category.sourceId === sourceId)
   const level2List = getLevel2Categories(sourceId)
+  const isTrial = sourceId === MICROMETER_TRIAL_SOURCE_ID
 
   // 아래 '전체 상품' 영역에서 쓸, 이 1차 분류의 2차 분류 전체 상품을 한 번에 불러옴
   const { status: productsStatus, products: allProducts } = useCategoryGroupProducts(level2List.map((item) => item.id))
+
+  // 2차 분류별 상품 코드 모음 (시험 배치에서만 계산. sourceItemId = 그 상품이 속한 2차 분류 번호)
+  const codesByItem = useMemo(() => {
+    if (!isTrial) return {}
+    return allProducts.reduce((acc, product) => {
+      if (!product.sourceItemId) return acc
+      acc[product.sourceItemId] = acc[product.sourceItemId] || []
+      acc[product.sourceItemId].push(product.code)
+      return acc
+    }, {})
+  }, [isTrial, allProducts])
 
   usePageTitle(`${level1?.name ?? '분류'} | DMNS 덕명눈솔`)
 
@@ -442,9 +534,23 @@ const CategoryGroupPage = ({ onHome }) => {
         </Box>
 
         {level2List.length > 0 ? (
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: { xs: 1.5, md: 2 } }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: isTrial
+                ? { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(5, 1fr)' }
+                : { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
+              gap: { xs: 1.5, md: 2 },
+            }}
+          >
             {level2List.map((item) => (
-              <Level2Card key={item.id} item={item} onSelect={() => navigate(`/category/${item.id}`)} />
+              <Level2Card
+                key={item.id}
+                item={item}
+                onSelect={() => navigate(`/category/${item.id}`)}
+                isTrial={isTrial}
+                codes={codesByItem[item.id] ?? []}
+              />
             ))}
           </Box>
         ) : (
