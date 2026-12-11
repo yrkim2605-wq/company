@@ -9,7 +9,6 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
 import CategoryCards from '../components/home/CategoryCards'
-import CategoryThumb from '../components/common/CategoryThumb'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
 import { BRANDS, COMPANY_INFO } from '../constants/siteData'
@@ -17,12 +16,19 @@ import useCategoryGroupProducts from '../hooks/useCategoryGroupProducts'
 import usePageTitle from '../hooks/usePageTitle'
 
 const LINE = '1px solid #D1D5DB'
-const THUMB_WIDTH = 132 // 2차 분류 사진 너비 (높이는 비율에 맞춰 약 51px)
+const THUMB_SIZE = 64 // 2차 분류 카드 왼쪽 아이콘 크기
 
-// 시험 배치(외측 마이크로미터)용: 2차 분류별로 대표 상품 사진에서 측정 조(jaw) 부분만 미리 잘라둔 사진
-// (assets/category/zoom/{2차 분류 번호}.jpg|png). 없으면 null → 기존 방식(CategoryThumb)으로 대신 보여줌
-const ZOOM_IMAGES = import.meta.glob('../assets/category/zoom/*.{jpg,png}', { eager: true, import: 'default' })
-const getZoomImage = (id) => ZOOM_IMAGES[`../assets/category/zoom/${id}.jpg`] ?? ZOOM_IMAGES[`../assets/category/zoom/${id}.png`] ?? null
+// 외측 마이크로미터(1차 분류번호 40)는 각 2차 분류의 mitutoyosquare.com 첫 상품 사진(600x600, 고화질)에서
+// 팁(측정 조) 부분만 잘라 확대해 둔 사진이 있음 (assets/category/tip/{2차 분류 번호}.jpg). 없는 분류는
+// 기존 2차 분류 대표 사진(item.image)을 그대로 씀
+const TIP_IMAGES = import.meta.glob('../assets/category/tip/*.jpg', { eager: true, import: 'default' })
+const getTipImage = (id) => TIP_IMAGES[`../assets/category/tip/${id}.jpg`] ?? null
+
+// 외측 마이크로미터(40)의 2차 분류는 디자인팀이 만든 선 아이콘(assets/category/icon/{2차 분류 번호}.svg)으로
+// 그리드형 카드를 씀 (다른 1차 분류는 기존 사진 아이콘 리스트형 그대로)
+const ICON_SOURCE_ID = '40'
+const ICON_IMAGES = import.meta.glob('../assets/category/icon/*.svg', { eager: true, import: 'default' })
+const getIconImage = (id) => ICON_IMAGES[`../assets/category/icon/${id}.svg`] ?? null
 
 // 작은 선택창 (브라우저 기본 select)
 const SmallSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
@@ -177,12 +183,12 @@ const sortProducts = (products, sort) => {
   return sorted
 }
 
-// 시험 배치: '외측 마이크로미터'(1차 분류번호 40)만 대표 이미지는 작게, 5칸, 이름 중복 글자 삭제, 시리즈 코드는 보조 정보로 표시
-const MICROMETER_TRIAL_SOURCE_ID = '40'
-const TRIAL_THUMB_WIDTH = 56 // 시험 배치는 사진을 작게 (원래 THUMB_WIDTH의 절반 이하)
-
 // 2차 분류 이름에서 1차 분류와 겹치는 글자(예: '마이크로미터')를 뺌
 const stripDuplicateWord = (name, word) => name.replace(new RegExp(`\\s*${word}\\s*`, 'g'), ' ').trim() || name
+
+// 외측 마이크로미터(40)의 2차 분류 이름에는 '마이크로미터'가 중복으로 들어있어 따로 빼 줌
+// (다른 1차 분류 이름은 2차 분류 이름과 겹치는 낱말이 뚜렷하지 않아 그대로 둠)
+const DEDUPE_WORD_BY_SOURCE_ID = { 40: '마이크로미터' }
 
 // 실제 보이는 칸 너비(px)를 재서, 코드가 중간에 잘리지 않도록 온전히 들어가는 것까지만 넣고 뒤에 '…'을 붙임
 // (글자 수로 어림잡으면 카드 너비가 바뀔 때(화면 크기별 칸 수가 다름) 안 맞을 수 있어서 직접 캔버스로 글자 폭을 잼)
@@ -224,15 +230,16 @@ const SeriesCode = ({ codes }) => {
 
   // 코드가 없어도 이 줄 높이만큼은 그대로 차지하게 함 (카드마다 높이가 들쭉날쭉해지지 않도록)
   return (
-    <Typography ref={ref} sx={{ mt: 0.125, fontSize: '0.6875rem', color: 'text.disabled', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+    <Typography ref={ref} sx={{ mt: 0.25, fontSize: '0.75rem', color: 'text.disabled', whiteSpace: 'nowrap', overflow: 'hidden' }}>
       {text || ' '}
     </Typography>
   )
 }
 
-// 2차 분류 카드 1장: 사진 + 이름 + 상품 수 (누르면 그 2차 분류 페이지로)
-// isTrial이면: 사진을 작게 / 이름 중복 글자 삭제 / 상품 수 아래에 상품 코드(시리즈 코드)를 보조 정보로 추가
-const Level2Card = ({ item, onSelect, isTrial, codes }) => (
+// 2차 분류 카드 1장 (누르면 그 2차 분류 페이지로): 왼쪽 아이콘(팁 사진 있으면 그걸, 없으면 기존 대표 사진)
+// + 오른쪽에 이름과, 그 분류 상품 코드를 알면 시리즈 코드를, 모르면 상품 수를 보조 정보로 보여줌
+// 모든 1차 분류가 같은 모양을 씀 (예전엔 외측마이크로미터만 이 모양이었는데 다른 분류와 통일함)
+const Level2Card = ({ item, onSelect, displayName, codes }) => (
   <ButtonBase
     onClick={onSelect}
     sx={{
@@ -242,7 +249,6 @@ const Level2Card = ({ item, onSelect, isTrial, codes }) => (
       gap: 2,
       width: '100%',
       minWidth: 0,
-      height: isTrial ? 88 : 'auto',
       minHeight: 84,
       px: 2,
       py: 1.5,
@@ -260,35 +266,111 @@ const Level2Card = ({ item, onSelect, isTrial, codes }) => (
       },
     }}
   >
-    {isTrial ? (
-      <Box
-        component="img"
-        src={getZoomImage(item.id) ?? item.image}
-        alt=""
-        sx={{ width: TRIAL_THUMB_WIDTH, height: TRIAL_THUMB_WIDTH, flexShrink: 0, objectFit: 'contain', borderRadius: 0.75, bgcolor: '#fff' }}
-      />
-    ) : (
-      <CategoryThumb src={item.image} width={THUMB_WIDTH} />
-    )}
+    <Box
+      component="img"
+      src={getTipImage(item.id) ?? item.image}
+      alt=""
+      sx={{
+        width: THUMB_SIZE,
+        height: THUMB_SIZE,
+        flexShrink: 0,
+        objectFit: 'contain',
+        borderRadius: 1.5,
+        bgcolor: '#fff',
+      }}
+    />
     <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography
-        className="item-name"
-        sx={{
-          fontSize: '0.9375rem',
-          fontWeight: 700,
-          lineHeight: 1.4,
-          wordBreak: 'keep-all',
-          ...(isTrial && { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
-        }}
-      >
-        {isTrial ? stripDuplicateWord(item.name, '마이크로미터') : item.name}
+      <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+        {displayName}
       </Typography>
-      <Typography sx={{ mt: 0.25, fontSize: '0.75rem', color: 'text.secondary' }}>
-        {item.productCount > 0 ? `상품 ${item.productCount.toLocaleString()}개` : '상품 준비 중'}
-      </Typography>
-      {isTrial && <SeriesCode codes={codes} />}
+      {codes.length > 0 ? (
+        <SeriesCode codes={codes} />
+      ) : (
+        <Typography sx={{ mt: 0.25, fontSize: '0.75rem', color: 'text.secondary' }}>
+          {item.productCount > 0 ? `상품 ${item.productCount.toLocaleString()}개` : '상품 준비 중'}
+        </Typography>
+      )}
     </Box>
-    <ChevronRightIcon sx={{ color: 'text.disabled', flexShrink: 0 }} />
+  </ButtonBase>
+)
+
+// 외측 마이크로미터 2차 분류별 시리즈 코드 (시안 '시안 1 사본 130.jpg'에 적힌 값을 그대로 옮김.
+// 실제 상품 데이터로 계산한 코드(codesByItem)와는 다를 수 있음 — 이 카드는 시안 텍스트를 그대로 보여줌)
+const ICON_CARD_CODE_TEXT = {
+  '4010': '293',
+  '4020': '293(퀀터), 406(직진식)',
+  '4030': '102, 103, 193',
+  '4040': '104, 105, 340',
+  '4050': '143, 343',
+  '4060': '122, 422',
+  '4070': '111,331',
+  '4080': '112, 142, 342',
+  '4090': '115, 295, 395',
+  '40a0': '123, 169, 323, 369',
+  '40b0': '124, 324',
+  '40c0': '125, 126, 326',
+  '40d0': '114, 314',
+  '40e0': '117, 317',
+  '40f0': '118, 119, 389',
+  '40g0': '116, 146, 147',
+  '40h0': '227',
+  '40i0': '107, 113, 510, 523',
+  '40j0': '디지매틱, 아날로그',
+  '40k0': '',
+}
+
+// 외측 마이크로미터 전용 2차 분류 카드: 왼쪽은 선 아이콘, 세로 구분선 오른쪽은 이름+시리즈 코드 (가운데 정렬)
+// (디자인팀 시안 '시안 1 사본 130.jpg' 기준: 칸 하나가 아이콘 칸 / 텍스트 칸으로 나뉜 표 모양)
+const IconGridCard = ({ item, onSelect, displayName }) => (
+  <ButtonBase
+    onClick={onSelect}
+    sx={{
+      display: 'flex',
+      alignItems: 'stretch',
+      width: '100%',
+      minWidth: 0,
+      minHeight: 84,
+      border: '1px solid #E5E7EB',
+      borderRadius: 2,
+      bgcolor: '#fff',
+      textAlign: 'center',
+      overflow: 'hidden',
+      transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+      '& .item-name': { transition: 'color .15s' },
+      '&:hover, &:focus-visible': {
+        borderColor: 'primary.main',
+        bgcolor: '#FFF9F5',
+        boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
+        '& .item-divider': { borderColor: 'primary.main' },
+        '& .item-name': { color: 'primary.main' },
+      },
+    }}
+  >
+    <Box
+      className="item-divider"
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 96,
+        flexShrink: 0,
+        px: 1,
+        borderRight: '1px solid #E5E7EB',
+        transition: 'border-color .15s',
+      }}
+    >
+      <Box component="img" src={getIconImage(item.id) ?? item.image} alt="" sx={{ width: '100%', height: 48, objectFit: 'contain' }} />
+    </Box>
+    <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ flex: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 2 }}>
+        <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+          {displayName}
+        </Typography>
+      </Box>
+      <Box sx={{ flex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 2, borderTop: '1px solid #EEF0F2' }}>
+        <Typography sx={{ fontSize: '0.75rem', color: 'text.disabled' }}>{ICON_CARD_CODE_TEXT[item.id] || ' '}</Typography>
+      </Box>
+    </Box>
   </ButtonBase>
 )
 
@@ -484,21 +566,22 @@ const CategoryGroupPage = ({ onHome }) => {
   const navigate = useNavigate()
   const level1 = MEGA_MENU_CATEGORIES.find((category) => category.sourceId === sourceId)
   const level2List = getLevel2Categories(sourceId)
-  const isTrial = sourceId === MICROMETER_TRIAL_SOURCE_ID
 
   // 아래 '전체 상품' 영역에서 쓸, 이 1차 분류의 2차 분류 전체 상품을 한 번에 불러옴
   const { status: productsStatus, products: allProducts } = useCategoryGroupProducts(level2List.map((item) => item.id))
 
-  // 2차 분류별 상품 코드 모음 (시험 배치에서만 계산. sourceItemId = 그 상품이 속한 2차 분류 번호)
-  const codesByItem = useMemo(() => {
-    if (!isTrial) return {}
-    return allProducts.reduce((acc, product) => {
-      if (!product.sourceItemId) return acc
-      acc[product.sourceItemId] = acc[product.sourceItemId] || []
-      acc[product.sourceItemId].push(product.code)
-      return acc
-    }, {})
-  }, [isTrial, allProducts])
+  // 2차 분류별 상품 코드 모음 (sourceItemId = 그 상품이 속한 2차 분류 번호). 실제 상품 데이터가 있는
+  // 분류만 코드가 모이고, 없는 분류는 빈 배열이라 카드에서 상품 수 표시로 대신함
+  const codesByItem = useMemo(
+    () =>
+      allProducts.reduce((acc, product) => {
+        if (!product.sourceItemId) return acc
+        acc[product.sourceItemId] = acc[product.sourceItemId] || []
+        acc[product.sourceItemId].push(product.code)
+        return acc
+      }, {}),
+    [allProducts],
+  )
 
   usePageTitle(`${level1?.name ?? '분류'} | DMNS 덕명눈솔`)
 
@@ -537,21 +620,24 @@ const CategoryGroupPage = ({ onHome }) => {
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: isTrial
-                ? { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(5, 1fr)' }
-                : { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(5, 1fr)' },
               gap: { xs: 1.5, md: 2 },
             }}
           >
-            {level2List.map((item) => (
-              <Level2Card
-                key={item.id}
-                item={item}
-                onSelect={() => navigate(`/category/${item.id}`)}
-                isTrial={isTrial}
-                codes={codesByItem[item.id] ?? []}
-              />
-            ))}
+            {level2List.map((item) => {
+              const Card = sourceId === ICON_SOURCE_ID ? IconGridCard : Level2Card
+              return (
+                <Card
+                  key={item.id}
+                  item={item}
+                  onSelect={() => navigate(`/category/${item.id}`)}
+                  displayName={
+                    DEDUPE_WORD_BY_SOURCE_ID[sourceId] ? stripDuplicateWord(item.name, DEDUPE_WORD_BY_SOURCE_ID[sourceId]) : item.name
+                  }
+                  codes={codesByItem[item.id] ?? []}
+                />
+              )
+            })}
           </Box>
         ) : (
           <Box sx={{ py: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, color: 'text.secondary', border: '1px solid #E5E7EB', borderRadius: 2 }}>

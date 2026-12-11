@@ -17,6 +17,7 @@ import AddIcon from '@mui/icons-material/Add'
 import { MAX_ORDER_QUANTITY } from '../../constants/siteData'
 import useShop from '../../hooks/useShop'
 import { PRODUCT_CATEGORIES, getCategoryName, searchProducts } from '../../utils/productSearch'
+import ProductName from '../common/ProductName'
 
 const ROW_BORDER = '#F0F1F3'
 // 처음에는 이만큼만 보여주고 나머지는 "더 보기"로 펼침 (목록 안쪽 스크롤은 페이지 스크롤을 가로막아서 쓰지 않음)
@@ -116,7 +117,7 @@ const QuoteProductSearch = () => {
                 <Box component="img" src={product.image} alt="" loading="lazy" sx={{ width: 48, height: 48, objectFit: 'contain', flexShrink: 0 }} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'keep-all' }}>
-                    {product.name}
+                    <ProductName name={product.name} />
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     {getCategoryName(product.category)} · {product.price === null ? '가격문의' : `₩ ${product.price.toLocaleString()}`}

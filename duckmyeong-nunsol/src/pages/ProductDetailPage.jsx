@@ -10,6 +10,7 @@ import ProductImageZoom from '../components/product/ProductImageZoom'
 import ProductInfoTable from '../components/product/ProductInfoTable'
 import RelatedProducts from '../components/product/RelatedProducts'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
+import ProductName from '../components/common/ProductName'
 import { PRODUCT_DETAILS } from '../constants/siteData'
 import useShop from '../hooks/useShop'
 import usePageTitle from '../hooks/usePageTitle'
@@ -93,7 +94,7 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                   wordBreak: 'keep-all',
                 }}
               >
-                {product.name}
+                <ProductName name={product.name} />
               </Typography>
 
               <ProductInfoTable product={product} quantity={quantity} onChangeQuantity={setQuantity} />

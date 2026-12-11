@@ -3,6 +3,7 @@ import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import { useNavigate } from 'react-router-dom'
 import useShop from '../../hooks/useShop'
 import ImagePlaceholder from '../common/ImagePlaceholder'
+import ProductName from '../common/ProductName'
 
 // 배지 색상: BEST = 주황, NEW = 진한 노랑, 재고문의 = 회색 (글자는 모두 흰색). 그 외 태그는 주황
 const BADGE_STYLES = {
@@ -76,7 +77,7 @@ const ListProductCard = ({ product, view = 'grid' }) => {
   const info = (
     <>
       <Typography component="h3" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
-        {product.name}
+        <ProductName name={product.name} />
       </Typography>
       {product.code && <Typography sx={{ mt: 0.25, fontSize: '0.9375rem', fontWeight: 700, color: 'primary.main' }}>[{product.code}]</Typography>}
       <Box component="dl" sx={{ m: 0, mt: 1.5, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.25, rowGap: 0.5, fontSize: '0.75rem' }}>

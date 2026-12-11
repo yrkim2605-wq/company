@@ -17,3 +17,12 @@ export const splitProductName = (name) => {
   if (lastIndex < name.length) segments.push({ text: name.slice(lastIndex), isHighlight: false })
   return segments
 }
+
+// 상품명에 종종 섞여 있는 "이름 = 부가설명" 패턴에서 부가설명만 따로 뗌 (없으면 subtitle: null)
+// 예: '디지매틱 외측 마이크로-고정도 ,0.1μm = 방수O, 출력X' → 제목 '디지매틱 외측 마이크로-고정도 ,0.1μm', 부가설명 '방수O, 출력X'
+const SUBTITLE_SEPARATOR = /\s*=\s*/
+export const splitNameSubtitle = (name) => {
+  const match = name.match(SUBTITLE_SEPARATOR)
+  if (!match) return { title: name, subtitle: null }
+  return { title: name.slice(0, match.index), subtitle: name.slice(match.index + match[0].length) }
+}

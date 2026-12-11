@@ -3,6 +3,7 @@ import { Box, Button, ButtonBase, IconButton } from '@mui/material'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import ZoomInIcon from '@mui/icons-material/ZoomIn'
 import ImagePlaceholder from '../common/ImagePlaceholder'
+import ProductName from '../common/ProductName'
 import RelatedQuickView from './RelatedQuickView'
 import useShop from '../../hooks/useShop'
 import { toCartProduct } from '../../utils/relatedProduct'
@@ -123,7 +124,7 @@ const RelatedProductsTable = ({ products, brand }) => {
               <Box component="td" sx={{ ...cellSx, border: 'none' }} />
               {products.map((product) => (
                 <Box component="th" scope="col" key={product.id} sx={{ ...headerCellSx, fontWeight: 600 }} title={product.name}>
-                  <Box sx={nameClampSx}>{product.name}</Box>
+                  <Box sx={nameClampSx}><ProductName name={product.name} /></Box>
                 </Box>
               ))}
             </tr>

@@ -4,6 +4,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import useShop from '../../hooks/useShop'
 import QuantityStepper from '../common/QuantityStepper'
+import ProductName from '../common/ProductName'
 
 const CartDrawer = ({ open, onClose }) => {
   const { cartItems, cartCount, cartTotal, changeQuantity, removeFromCart, clearCart, notify } = useShop()
@@ -58,7 +59,7 @@ const CartDrawer = ({ open, onClose }) => {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Box sx={{ display: 'flex', alignItems: 'flex-start' }}>
                     <Typography variant="body2" sx={{ flex: 1, lineHeight: 1.5, wordBreak: 'keep-all' }}>
-                      {item.name}
+                      <ProductName name={item.name} />
                     </Typography>
                     <IconButton size="small" aria-label={`${item.name} 삭제`} onClick={() => removeFromCart(item.id)}>
                       <DeleteOutlineIcon fontSize="small" />

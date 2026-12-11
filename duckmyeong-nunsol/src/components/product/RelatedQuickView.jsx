@@ -5,6 +5,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import ImagePlaceholder from '../common/ImagePlaceholder'
+import ProductName from '../common/ProductName'
 import QuantityStepper from '../common/QuantityStepper'
 import ProductImageZoom from './ProductImageZoom'
 import useShop from '../../hooks/useShop'
@@ -85,7 +86,7 @@ const RelatedQuickView = ({ product, brand, onClose }) => {
       {product && (
         <>
           <DialogTitle id="quick-view-title" sx={{ pr: 6, fontSize: '1.0625rem', fontWeight: 700, wordBreak: 'keep-all' }}>
-            {product.name}
+            <ProductName name={product.name} />
             <IconButton aria-label="닫기" onClick={onClose} sx={{ position: 'absolute', top: 10, right: 10 }}>
               <CloseIcon />
             </IconButton>

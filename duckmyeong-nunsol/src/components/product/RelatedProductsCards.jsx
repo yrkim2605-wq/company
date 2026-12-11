@@ -3,6 +3,7 @@ import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import ZoomInIcon from '@mui/icons-material/ZoomIn'
 import ImagePlaceholder from '../common/ImagePlaceholder'
+import ProductName from '../common/ProductName'
 import RelatedQuickView from './RelatedQuickView'
 import useShop from '../../hooks/useShop'
 import { toCartProduct } from '../../utils/relatedProduct'
@@ -135,7 +136,7 @@ const RelatedProductsCards = ({ products, brand }) => {
                 }}
                 title={product.name}
               >
-                {product.name}
+                <ProductName name={product.name} />
               </Typography>
 
               <InfoLine label="규격" value={product.size} />

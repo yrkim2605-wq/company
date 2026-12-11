@@ -3,6 +3,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import PlaylistAddOutlinedIcon from '@mui/icons-material/PlaylistAddOutlined'
 import useShop from '../../hooks/useShop'
 import QuantityStepper from '../common/QuantityStepper'
+import ProductName from '../common/ProductName'
 
 const ROW_BORDER = '#F0F1F3'
 
@@ -69,7 +70,7 @@ const QuoteItemList = () => {
               )}
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'keep-all' }}>
-                  {item.name}
+                  <ProductName name={item.name} />
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   단가 {formatPrice(item.price)}
