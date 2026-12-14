@@ -38,7 +38,9 @@ const Badges = ({ badges }) => (
   </Box>
 )
 
-// 기존 쇼핑몰 사진은 정사각형에 위아래 흰 여백이 넓음 → 가로로 긴 칸에 꽉 채우고(cover) 살짝 확대해서 제품이 크게 보이게 함
+// 기존 쇼핑몰 사진은 대부분 정사각형에 위아래 흰 여백이 넓지만, 인디게이터·높이게이지처럼
+// 세로로 긴 제품은 사진 속 여백이 적어서 cover로 가로로 긴 칸에 채우면 제품 위아래가 잘림.
+// contain + 확대로 바꿔서 어떤 비율의 사진이든 잘리지 않고 다 보이게 함
 const IMAGE_ZOOM = 1.2
 
 const ProductImage = ({ product }) =>
@@ -49,7 +51,7 @@ const ProductImage = ({ product }) =>
         src={product.image}
         alt={product.name}
         loading="lazy"
-        sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${IMAGE_ZOOM})` }}
+        sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${IMAGE_ZOOM})` }}
       />
     </Box>
   ) : (

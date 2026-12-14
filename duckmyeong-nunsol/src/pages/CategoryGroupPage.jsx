@@ -190,21 +190,24 @@ const stripDuplicateWord = (name, word) => name.replace(new RegExp(`\\s*${word}\
 // (다른 1차 분류 이름은 2차 분류 이름과 겹치는 낱말이 뚜렷하지 않아 그대로 둠)
 const DEDUPE_WORD_BY_SOURCE_ID = { 40: '마이크로미터' }
 
-// 실제 보이는 칸 너비(px)를 재서, 코드가 중간에 잘리지 않도록 온전히 들어가는 것까지만 넣고 뒤에 '…'을 붙임
+// 코드가 3개 이상이면 카드마다 몇 개까지 보이는지 들쭉날쭉하지 않도록 무조건 2개까지만 보여주고 '…'을 붙임.
+// 2개 이하일 때는 실제 보이는 칸 너비(px)를 재서, 중간에 잘리지 않도록 온전히 들어가는 것까지만 넣고 '…'을 붙임
 // (글자 수로 어림잡으면 카드 너비가 바뀔 때(화면 크기별 칸 수가 다름) 안 맞을 수 있어서 직접 캔버스로 글자 폭을 잼)
 let measureCanvas = null
 const fitSeriesCodeText = (codes, maxWidth, font) => {
   if (codes.length === 0) return ''
+  const capped = codes.length >= 3 ? codes.slice(0, 2) : codes
+  const suffix = codes.length >= 3 ? ' …' : ''
   measureCanvas ??= document.createElement('canvas')
   const ctx = measureCanvas.getContext('2d')
   ctx.font = font
-  let result = codes[0]
-  for (let i = 1; i < codes.length; i += 1) {
-    const next = `${result}, ${codes[i]}`
-    if (ctx.measureText(next).width > maxWidth) return `${result} …`
+  let result = capped[0]
+  for (let i = 1; i < capped.length; i += 1) {
+    const next = `${result}, ${capped[i]}`
+    if (ctx.measureText(next + suffix).width > maxWidth) return `${result} …`
     result = next
   }
-  return result
+  return result + suffix
 }
 
 // 그 2차 분류 상품들의 코드를 한 줄 보조 정보로 (다 안 들어가면 코드 단위로만 줄이고 …을 붙임)
@@ -295,26 +298,27 @@ const Level2Card = ({ item, onSelect, displayName, codes }) => (
 )
 
 // 외측 마이크로미터 2차 분류별 시리즈 코드 (시안 '시안 1 사본 130.jpg'에 적힌 값을 그대로 옮김.
-// 실제 상품 데이터로 계산한 코드(codesByItem)와는 다를 수 있음 — 이 카드는 시안 텍스트를 그대로 보여줌)
+// 실제 상품 데이터로 계산한 코드(codesByItem)와는 다를 수 있음 — 이 카드는 시안 텍스트를 그대로 보여줌.
+// 다른 카드(SeriesCode)와 같은 규칙으로, 코드가 3개 이상이면 2개까지만 적고 '…'을 붙임)
 const ICON_CARD_CODE_TEXT = {
   '4010': '293',
   '4020': '293(퀀터), 406(직진식)',
-  '4030': '102, 103, 193',
-  '4040': '104, 105, 340',
+  '4030': '102, 103 …',
+  '4040': '104, 105 …',
   '4050': '143, 343',
   '4060': '122, 422',
   '4070': '111,331',
-  '4080': '112, 142, 342',
-  '4090': '115, 295, 395',
-  '40a0': '123, 169, 323, 369',
+  '4080': '112, 142 …',
+  '4090': '115, 295 …',
+  '40a0': '123, 169 …',
   '40b0': '124, 324',
-  '40c0': '125, 126, 326',
+  '40c0': '125, 126 …',
   '40d0': '114, 314',
   '40e0': '117, 317',
-  '40f0': '118, 119, 389',
-  '40g0': '116, 146, 147',
+  '40f0': '118, 119 …',
+  '40g0': '116, 146 …',
   '40h0': '227',
-  '40i0': '107, 113, 510, 523',
+  '40i0': '107, 113 …',
   '40j0': '디지매틱, 아날로그',
   '40k0': '',
 }
