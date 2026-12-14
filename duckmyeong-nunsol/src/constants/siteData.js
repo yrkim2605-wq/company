@@ -287,7 +287,7 @@ export const PRODUCT_DETAILS = {
     price: 1606800,
     image: detailMicrometer,
     // 원본 사진에 흰 여백이 넓어서 제품이 작게 보임 → 확대해서 표시 (1 = 원래 크기)
-    imageZoom: 1.6,
+    imageZoom: 1.76,
     size: '0-25mm',
     resolution: '0.0001/0.0005',
     accuracy: '±0.5μm',

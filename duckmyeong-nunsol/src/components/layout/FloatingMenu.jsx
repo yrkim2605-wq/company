@@ -28,15 +28,6 @@ const WORK_MENUS = [
   { id: 'my', label: 'MY', Icon: AccountCircleOutlinedIcon },
 ]
 
-// 묶음 제목 (업무기능 / 채널·상담)
-const GroupTitle = ({ children }) => (
-  <Typography
-    sx={{ fontSize: '0.6875rem', fontWeight: 700, color: 'text.secondary', textAlign: 'center', whiteSpace: 'nowrap', lineHeight: 1.2 }}
-  >
-    {children}
-  </Typography>
-)
-
 // 본문(1360px) 양옆에 메뉴가 들어갈 여유가 있는 폭 (이보다 좁으면 상품 카드를 가리므로 접어 둠)
 const WIDE_SCREEN_QUERY = '(min-width:1540px)'
 
@@ -143,7 +134,6 @@ const FloatingMenu = () => {
             scrollbarWidth: 'none',
           }}
         >
-          <GroupTitle>업무기능</GroupTitle>
           {WORK_MENUS.map(({ id, label, Icon }) => (
             <ButtonBase
               key={id}
@@ -171,7 +161,6 @@ const FloatingMenu = () => {
           ))}
 
           <Divider flexItem sx={{ my: 0.5 }} />
-          <GroupTitle>채널/상담</GroupTitle>
           {CONSULT_MENUS.map(({ id, label, bgcolor, color, Icon, image, hasPanel }) => (
             <Box key={id} sx={{ textAlign: 'center' }}>
               <IconButton

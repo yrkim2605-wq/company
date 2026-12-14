@@ -3,8 +3,10 @@
 
 const RELATED_LIMIT = 5 // 관련 상품 최대 개수
 // 기존 쇼핑몰 사진은 흰 여백이 있어서 살짝 확대. 캘리퍼스처럼 긴 제품도 양끝이 잘리지 않도록 1.1배
-// (293-100-20 상세 페이지의 1.6배는 마이크로미터 사진에 맞춘 값이라 여기서는 쓰지 않음)
+// (293-100-20 상세 페이지의 1.76배는 마이크로미터 사진에 맞춘 값이라 여기서는 쓰지 않음)
 const DEFAULT_IMAGE_ZOOM = 1.1
+// 상세 페이지 대표 이미지는 293-100-20과 같은 비율로 10% 더 확대
+const DETAIL_IMAGE_ZOOM = 1.21
 
 const BRAND_NAMES = { mitutoyo: 'Mitutoyo' }
 
@@ -39,7 +41,7 @@ export const toDetailProduct = (page, product) => {
     brand: BRAND_NAMES[product.brand] ?? product.brand ?? '-',
     price: product.price,
     image: product.image,
-    imageZoom: DEFAULT_IMAGE_ZOOM,
+    imageZoom: DETAIL_IMAGE_ZOOM,
     size: findSpec(specs, ['규격', '측정범위']),
     resolution: findSpec(specs, ['분해능/급수', '분해능']),
     accuracy: findSpec(specs, ['정도']),

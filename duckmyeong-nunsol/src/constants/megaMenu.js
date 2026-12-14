@@ -12,6 +12,12 @@
 //   2차 분류를 누르면 그 분류 페이지(#/category/{2차 번호})로 이동
 import CATEGORY_TREE from './categoryTree.json'
 
+// 2차 분류 카드 사진: 기존 쇼핑몰 사진은 한 장에 제품이 여러 개 붙어 있는 경우가 많아, 대표 제품 1개만
+// 남도록 잘라서 assets/category/level2/{2차 분류 번호}.jpg 로 미리 만들어 둠 (외측 마이크로미터(40)는
+// 전용 팁 사진(assets/category/tip)을 따로 쓰므로 여기 대상이 아님). 없는 분류는 기존 사진(child.image) 그대로 씀
+const LEVEL2_IMAGES = import.meta.glob('../assets/category/level2/*.jpg', { eager: true, import: 'default' })
+const getLevel2Image = (id) => LEVEL2_IMAGES[`../assets/category/level2/${id}.jpg`] ?? null
+
 export const MEGA_MENU_CATEGORIES = [
   { id: 'equipment', sourceId: '10', name: '측정장비', brands: ['mitutoyo'], categoryId: 'equipment' },
   { id: 'optical', sourceId: '20', name: '광학측정', brands: ['mitutoyo'], categoryId: 'optical' },
@@ -44,9 +50,11 @@ const BLANK_IMAGE_IDS = new Set(['10d0']) // 측정장비 > 액세서리
 
 // 1차 분류 번호 → 그 아래 2차 분류 목록 [{ id, name, image, productCount }]
 export const getLevel2Categories = (sourceId) =>
-  (CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []).map((child) =>
-    BLANK_IMAGE_IDS.has(child.id) ? { ...child, image: null } : child,
-  )
+  (CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []).map((child) => {
+    if (BLANK_IMAGE_IDS.has(child.id)) return { ...child, image: null }
+    const localImage = getLevel2Image(child.id)
+    return localImage ? { ...child, image: localImage } : child
+  })
 
 // 2차 분류 번호 → { level1: 메가메뉴 1차 분류, level2: 2차 분류 }
 export const findLevel2 = (level2Id) => {

@@ -53,25 +53,68 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: '5fr 7fr' },
+              gridTemplateColumns: { xs: '1fr', md: '4fr 8fr' },
               gap: { xs: 2.5, md: 3 },
-              alignItems: 'end',
+              alignItems: 'stretch',
               mt: { xs: 3, md: 4 },
             }}
           >
-            {/* 상품 이미지 (지금은 비워둠: siteData의 image에 넣으면 표시됨) */}
+            {/* 상품 이미지 + 기능/특징 (지금은 비워둠: siteData의 image에 넣으면 표시됨)
+                가로폭은 칸 그대로 두고, 세로만 정사각형보다 낮춰서 기능/특징 칸이 위로 올라오게 함.
+                기능/특징 칸은 flex:1로 늘어나서 바로구매/장바구니 버튼 줄과 아래쪽 끝을 맞춤 */}
             <Box
               sx={{
-                border: '1px solid #E5E7EB',
-                borderRadius: 1,
-                overflow: 'hidden',
-                aspectRatio: '1 / 1',
+                display: 'flex',
+                flexDirection: 'column',
+                alignSelf: product.feature && product.feature !== '-' ? 'stretch' : 'start',
               }}
             >
-              {product.image ? (
-                <ProductImageZoom src={product.image} alt={product.name} zoom={product.imageZoom} />
-              ) : (
-                <ImagePlaceholder label="상품 이미지" sx={{ height: '100%' }} />
+              <Box
+                sx={{
+                  border: '1px solid #E5E7EB',
+                  borderRadius: 1,
+                  overflow: 'hidden',
+                  aspectRatio: '4 / 3',
+                  flexShrink: 0,
+                }}
+              >
+                {product.image ? (
+                  <ProductImageZoom src={product.image} alt={product.name} zoom={product.imageZoom} />
+                ) : (
+                  <ImagePlaceholder label="상품 이미지" sx={{ height: '100%' }} />
+                )}
+              </Box>
+
+              {product.feature && product.feature !== '-' && (
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    flex: 1,
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    border: '1px solid #E5E7EB',
+                    borderRadius: 1,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <Box
+                    sx={{
+                      px: 1.5,
+                      py: 0.75,
+                      bgcolor: '#F7F8FA',
+                      borderBottom: '1px solid #E5E7EB',
+                      fontSize: '0.8125rem',
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                  >
+                    기능/특징
+                  </Box>
+                  <Typography sx={{ px: 1.5, py: 1.25, fontSize: '0.8125rem', lineHeight: 1.6, wordBreak: 'keep-all', overflowY: 'auto' }}>
+                    {product.feature}
+                  </Typography>
+                </Box>
               )}
             </Box>
 

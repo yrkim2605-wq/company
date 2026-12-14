@@ -82,9 +82,6 @@ const ProductInfoTable = ({ product, quantity, onChangeQuantity }) => {
       <InfoCell label="로그인 가격">로그인 후 가격 확인</InfoCell>
       <InfoCell label="분해능/급수">{product.resolution}</InfoCell>
       <InfoCell label="정도">{product.accuracy}</InfoCell>
-      <InfoCell label="기능/특징" isWide>
-        {product.feature}
-      </InfoCell>
       <InfoCell label="배송비">{product.shipping}</InfoCell>
       <InfoCell label="브랜드">{product.brand}</InfoCell>
       <InfoCell label="제품상담">{product.consultant}</InfoCell>
