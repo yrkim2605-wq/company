@@ -48,13 +48,39 @@ export const MEGA_MENU_CATEGORIES = [
 // → 사진 없음으로 처리해서 회색 이미지 칸을 보여줌
 const BLANK_IMAGE_IDS = new Set(['10d0']) // 측정장비 > 액세서리
 
-// 1차 분류 번호 → 그 아래 2차 분류 목록 [{ id, name, image, productCount }]
-export const getLevel2Categories = (sourceId) =>
-  (CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []).map((child) => {
-    if (BLANK_IMAGE_IDS.has(child.id)) return { ...child, image: null }
-    const localImage = getLevel2Image(child.id)
-    return localImage ? { ...child, image: localImage } : child
-  })
+// 외측 마이크로미터(40) 2차 분류 디자인 피드백(2026-12-16) 반영: 이름만 바꾸는 것과, 2개를 1개로 합치는 것
+//   - 디지매틱-표준외측(4010)·디지매틱-전용외측(4020): '디지매틱' 삭제
+//   - 마이크로미터-기타제품(40k0): '악세서리'로 변경
+export const LEVEL2_RENAME = { '4010': '표준외측', '4020': '전용외측', '40k0': '악세서리' }
+
+// 합쳐지는 분류(key) → 합쳐질 곳(value). 목록에서는 key가 사라지고 value 카드 하나로 보임
+//   - 디지매틱-표준외측(4010) + 표준 외측 마이크로미터(4030) → 표준외측 하나로
+//   - 전용 마이크로미터(40g0) → 악세서리(40k0)에 포함
+// 실제 상품 데이터 병합은 hooks/useCategoryPage.js(LEVEL2_MERGE_SOURCES) 참고
+export const LEVEL2_MERGE_INTO = { '4030': '4010', '40g0': '40k0' }
+
+// LEVEL2_MERGE_INTO를 반대로 뒤집음: 합쳐질 곳(target) → 합쳐지는 분류 번호들
+export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((acc, [source, target]) => {
+  acc[target] = [...(acc[target] ?? []), source]
+  return acc
+}, {})
+
+// 1차 분류 번호 → 그 아래 2차 분류 목록 [{ id, name, image, productCount }] (합쳐지는 분류는 빠지고, 합쳐질 곳의 상품 수에 더해짐)
+export const getLevel2Categories = (sourceId) => {
+  const children = CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []
+  return children
+    .filter((child) => !LEVEL2_MERGE_INTO[child.id])
+    .map((child) => {
+      const mergedProductCount = (LEVEL2_MERGE_SOURCES[child.id] ?? []).reduce(
+        (sum, mergedId) => sum + (children.find((item) => item.id === mergedId)?.productCount ?? 0),
+        child.productCount,
+      )
+      const merged = { ...child, name: LEVEL2_RENAME[child.id] ?? child.name, productCount: mergedProductCount }
+      if (BLANK_IMAGE_IDS.has(merged.id)) return { ...merged, image: null }
+      const localImage = getLevel2Image(merged.id)
+      return localImage ? { ...merged, image: localImage } : merged
+    })
+}
 
 // 2차 분류 번호 → { level1: 메가메뉴 1차 분류, level2: 2차 분류 }
 export const findLevel2 = (level2Id) => {

@@ -109,8 +109,8 @@ export const CATEGORY_LIST_PAGES = {
     id: '4010',
     parentId: '40', // 1차 분류 번호 (외측 마이크로미터)
     categoryId: 'micrometer', // 대분류 (CATEGORIES의 id)
-    title: '디지매틱-표준외측',
-    paths: ['디지매틱-표준외측', '디지매틱-표준외측'], // 상단 분류 경로의 2·3단계
+    title: '디지매틱-표준외측', // useCategoryPage.js에서 디자인 피드백으로 바뀐 이름('표준외측')으로 덮어씀
+    paths: ['표준외측', '표준외측'], // 상단 분류 경로의 2·3단계
     // 기존 분류 대표 이미지(4010.jpg)는 작게 보여서 고정도(293-100-20) 상품 사진을 씀
     image: findListImage('293-100-20'),
     imageZoom: 1.15, // 사진 흰 여백이 넓어서 확대 (1 = 원래 크기). 제품이 가로 78% → 약 90%로 좌우 여백이 조금 남음

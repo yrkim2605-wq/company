@@ -190,6 +190,9 @@ const stripDuplicateWord = (name, word) => name.replace(new RegExp(`\\s*${word}\
 // (다른 1차 분류 이름은 2차 분류 이름과 겹치는 낱말이 뚜렷하지 않아 그대로 둠)
 const DEDUPE_WORD_BY_SOURCE_ID = { 40: '마이크로미터' }
 
+// 외측 마이크로미터(40)는 제목 옆에 세부 분류 수 대신 '디지매틱+아날로그'를 보여줌 (디자인 피드백, 2026-12-16)
+const TITLE_BADGE_BY_SOURCE_ID = { 40: '디지매틱+아날로그' }
+
 // 코드가 3개 이상이면 카드마다 몇 개까지 보이는지 들쭉날쭉하지 않도록 무조건 2개까지만 보여주고 '…'을 붙임.
 // 2개 이하일 때는 실제 보이는 칸 너비(px)를 재서, 중간에 잘리지 않도록 온전히 들어가는 것까지만 넣고 '…'을 붙임
 // (글자 수로 어림잡으면 카드 너비가 바뀔 때(화면 크기별 칸 수가 다름) 안 맞을 수 있어서 직접 캔버스로 글자 폭을 잼)
@@ -300,10 +303,10 @@ const Level2Card = ({ item, onSelect, displayName, codes }) => (
 // 외측 마이크로미터 2차 분류별 시리즈 코드 (시안 '시안 1 사본 130.jpg'에 적힌 값을 그대로 옮김.
 // 실제 상품 데이터로 계산한 코드(codesByItem)와는 다를 수 있음 — 이 카드는 시안 텍스트를 그대로 보여줌.
 // 다른 카드(SeriesCode)와 같은 규칙으로, 코드가 3개 이상이면 2개까지만 적고 '…'을 붙임)
+// 디자인 피드백(2026-12-16)으로 표준외측(4010+4030)·악세서리(40k0+40g0)가 합쳐져서 그 코드도 합쳐 보여줌
 const ICON_CARD_CODE_TEXT = {
-  '4010': '293',
+  '4010': '293, 102 …',
   '4020': '293(퀀터), 406(직진식)',
-  '4030': '102, 103 …',
   '4040': '104, 105 …',
   '4050': '143, 343',
   '4060': '122, 422',
@@ -316,11 +319,10 @@ const ICON_CARD_CODE_TEXT = {
   '40d0': '114, 314',
   '40e0': '117, 317',
   '40f0': '118, 119 …',
-  '40g0': '116, 146 …',
   '40h0': '227',
   '40i0': '107, 113 …',
   '40j0': '디지매틱, 아날로그',
-  '40k0': '',
+  '40k0': '116, 146 …',
 }
 
 // 외측 마이크로미터 전용 2차 분류 카드: 왼쪽은 선 아이콘, 세로 구분선 오른쪽은 이름+시리즈 코드 (가운데 정렬)
@@ -611,13 +613,17 @@ const CategoryGroupPage = ({ onHome }) => {
           </Box>
         </Box>
 
-        {/* 제목: 주황 세로 바 + 1차 분류 이름 + 세부 분류 수 */}
+        {/* 제목: 주황 세로 바 + 1차 분류 이름 + 보조 설명(기본은 세부 분류 수, 분류별로 다른 문구를 쓰려면 TITLE_BADGE_BY_SOURCE_ID에 추가) */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: { xs: 2.5, md: 3 }, pb: 2, mb: 3, borderBottom: '1px solid #EEF0F2' }}>
           <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
           <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
             {level1.name}
           </Typography>
-          {level2List.length > 0 && <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>세부 분류 {level2List.length}개</Typography>}
+          {level2List.length > 0 && (
+            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+              {TITLE_BADGE_BY_SOURCE_ID[sourceId] ?? `세부 분류 ${level2List.length}개`}
+            </Typography>
+          )}
         </Box>
 
         {level2List.length > 0 ? (

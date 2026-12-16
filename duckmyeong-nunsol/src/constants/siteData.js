@@ -281,7 +281,7 @@ export const PRODUCT_DETAILS = {
     id: 'detail-293-100-20',
     code: '293-100-20',
     categoryId: 'micrometer',
-    paths: ['외측 마이크로미터 디지매틱-표준외측', '디지매틱 경제형'],
+    paths: ['외측 마이크로미터 표준외측', '디지매틱 경제형'],
     name: '디지매틱 외측 마이크로-고정도 ,0.1μm = 방수O, 출력X',
     brand: 'Mitutoyo-Japan',
     price: 1606800,

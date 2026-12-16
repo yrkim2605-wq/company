@@ -10,7 +10,7 @@ import ListProductCard from '../components/category/ListProductCard'
 import CategoryThumb from '../components/common/CategoryThumb'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
-import { MEGA_MENU_CATEGORIES, findLevel2, getLevel2Categories } from '../constants/megaMenu'
+import { LEVEL2_MERGE_INTO, MEGA_MENU_CATEGORIES, findLevel2, getLevel2Categories } from '../constants/megaMenu'
 import { COMPANY_INFO } from '../constants/siteData'
 import useCategoryPage from '../hooks/useCategoryPage'
 import usePageTitle from '../hooks/usePageTitle'
@@ -402,8 +402,11 @@ const CategoryList = ({ page, onHome }) => {
 
 const CategoryListPage = ({ onHome }) => {
   const { listId } = useParams()
-  const { status, page } = useCategoryPage(listId)
+  // 2개 분류를 1개로 합친 뒤에도 옛 주소(합쳐지기 전 번호)로 들어오면 합쳐진 곳으로 보냄
+  const mergeTarget = LEVEL2_MERGE_INTO[listId]
+  const { status, page } = useCategoryPage(mergeTarget ?? listId)
 
+  if (mergeTarget) return <Navigate to={`/category/${mergeTarget}`} replace />
   if (status === 'notFound') return <Navigate to="/" replace />
   if (status === 'loading' || status === 'error') {
     const title = findLevel2(listId)?.level2.name
