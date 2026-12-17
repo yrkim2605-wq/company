@@ -33,6 +33,7 @@ import productTest from '../assets/product/product-test.jpg'
 import productInterface from '../assets/product/product-interface.jpg'
 import productCounter from '../assets/product/product-counter.jpg'
 import detailMicrometer from '../assets/product/detail-293-100-20.jpg'
+import { getCatalogImages } from './catalogImages'
 
 // 첫 슬라이드는 제품 홍보(CRYSTA-Apex V), 공식 대리점 소개(hero1)는 마지막으로
 export const HERO_SLIDES = [hero3, hero2, hero4, hero5, hero6, hero7, hero8, hero1]
@@ -294,6 +295,8 @@ export const PRODUCT_DETAILS = {
     feature: '방열커버 부착 특허 출원중.측정면:3.2/분해능:2단전환',
     shipping: '주문시 결제',
     consultant: '김형섭',
+    // 카탈로그 섹션 시범 적용 (2026-12-17 피드백, 외측 마이크로미터만 우선)
+    catalogImages: getCatalogImages('293-100-20'),
     related: [
       { id: '293-100-20-r1', code: '126-126', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '즉시납품', size: '0-25mm(0.01)', price: 250400, image: detailMicrometer, imageZoom: 1.6 },
       { id: '293-100-20-r2', code: '126-126', name: '디지매틱 외측 마이크로 - 고정도, 0.1μm', delivery: '즉시납품', size: '0-25mm(0.01)', price: 319100, image: detailMicrometer, imageZoom: 1.6 },

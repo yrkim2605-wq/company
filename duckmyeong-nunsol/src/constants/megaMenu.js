@@ -51,13 +51,31 @@ const BLANK_IMAGE_IDS = new Set(['10d0']) // 측정장비 > 액세서리
 // 외측 마이크로미터(40) 2차 분류 디자인 피드백(2026-12-16) 반영: 이름만 바꾸는 것과, 2개를 1개로 합치는 것
 //   - 디지매틱-표준외측(4010)·디지매틱-전용외측(4020): '디지매틱' 삭제
 //   - 마이크로미터-기타제품(40k0): '악세서리'로 변경
-export const LEVEL2_RENAME = { '4010': '표준외측', '4020': '전용외측', '40k0': '악세서리' }
+//   - 전용 마이크로미터(40g0): '기타'로 변경 (40k0에 합쳐져 있었는데, 서로 다른 내용이 한 칸에 섞여
+//     보이는 문제로 분리함 — 2026-12-17 피드백)
+// 인디게이터측정(50) 2차 분류 피드백(2026-12-17): 1차 분류 이름('인디게이터 측정')과 겹치는
+// '인디게이터' 글자가 카드 이름에도 또 들어가 너무 길어지는 분류들에서 그 글자만 뺌
+//   - 디지매틱 인디게이터(5010) → '디지매틱'
+//   - 인디게이터 검사기(5050) → '검사기'
+//   - 인디게이터-부속품(50a0) → '부속품'
+export const LEVEL2_RENAME = {
+  '4010': '표준외측',
+  '4020': '전용외측',
+  '40g0': '기타',
+  '40k0': '악세서리',
+  '5010': '디지매틱',
+  '5050': '검사기',
+  '50a0': '부속품',
+}
+
+// 단종된 2차 분류: 목록에서 아예 뺌 (디지매틱 솔라형(3030)은 상품이 없는 채로 남아있었는데 단종됐다고
+// 확인돼서 뺌 — 2026-12-17 피드백)
+const LEVEL2_DISCONTINUED = new Set(['3030'])
 
 // 합쳐지는 분류(key) → 합쳐질 곳(value). 목록에서는 key가 사라지고 value 카드 하나로 보임
 //   - 디지매틱-표준외측(4010) + 표준 외측 마이크로미터(4030) → 표준외측 하나로
-//   - 전용 마이크로미터(40g0) → 악세서리(40k0)에 포함
 // 실제 상품 데이터 병합은 hooks/useCategoryPage.js(LEVEL2_MERGE_SOURCES) 참고
-export const LEVEL2_MERGE_INTO = { '4030': '4010', '40g0': '40k0' }
+export const LEVEL2_MERGE_INTO = { '4030': '4010' }
 
 // LEVEL2_MERGE_INTO를 반대로 뒤집음: 합쳐질 곳(target) → 합쳐지는 분류 번호들
 export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((acc, [source, target]) => {
@@ -69,7 +87,7 @@ export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((ac
 export const getLevel2Categories = (sourceId) => {
   const children = CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []
   return children
-    .filter((child) => !LEVEL2_MERGE_INTO[child.id])
+    .filter((child) => !LEVEL2_MERGE_INTO[child.id] && !LEVEL2_DISCONTINUED.has(child.id))
     .map((child) => {
       const mergedProductCount = (LEVEL2_MERGE_SOURCES[child.id] ?? []).reduce(
         (sum, mergedId) => sum + (children.find((item) => item.id === mergedId)?.productCount ?? 0),

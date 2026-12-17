@@ -1,5 +1,9 @@
 // 분류 페이지의 상품 하나 → 상세 페이지(ProductDetail) 화면에 맞는 모양
 // 직접 만든 상세 데이터(siteData의 PRODUCT_DETAILS)와 같은 항목 이름을 씀
+import { getCatalogImages } from '../constants/catalogImages'
+
+// '카탈로그' 섹션 적용 범위: 외측 마이크로미터(40) 전체 (2026-12-17)
+const CATALOG_PILOT_SOURCE_IDS = new Set(['40'])
 
 const RELATED_LIMIT = 5 // 관련 상품 최대 개수
 // 기존 쇼핑몰 사진은 흰 여백이 있어서 살짝 확대. 캘리퍼스처럼 긴 제품도 양끝이 잘리지 않도록 1.1배
@@ -59,5 +63,6 @@ export const toDetailProduct = (page, product) => {
     listTitle: page.title,
     subName: subCategory?.name ?? null,
     related,
+    catalogImages: CATALOG_PILOT_SOURCE_IDS.has(page.parentId) ? getCatalogImages(product.code) : null,
   }
 }

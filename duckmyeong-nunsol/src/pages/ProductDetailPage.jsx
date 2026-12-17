@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Box, Button, Container, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material'
+import { Box, Button, Container, IconButton, Typography } from '@mui/material'
 import CreditCardIcon from '@mui/icons-material/CreditCard'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import SearchIcon from '@mui/icons-material/Search'
-import CloseIcon from '@mui/icons-material/Close'
 import CategoryCards from '../components/home/CategoryCards'
 import CategoryPathSelect from '../components/product/CategoryPathSelect'
 import ProductImageZoom from '../components/product/ProductImageZoom'
 import ProductInfoTable from '../components/product/ProductInfoTable'
 import RelatedProducts from '../components/product/RelatedProducts'
+import CatalogViewer from '../components/product/CatalogViewer'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
 import ProductName from '../components/common/ProductName'
 import { PRODUCT_DETAILS } from '../constants/siteData'
@@ -26,7 +26,8 @@ const actionButtonSx = { height: 48, fontSize: '1rem', fontWeight: 700, borderRa
 export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
   usePageTitle(`${product.name} | DMNS 덕명눈솔`)
   const [quantity, setQuantity] = useState(1)
-  const [catalogOpen, setCatalogOpen] = useState(false)
+  // 카탈로그 뷰어에서 지금 보는 페이지. null이면 닫힘 (2026-12-17: 돋보기·썸네일 둘 다 이걸로 염)
+  const [catalogIndex, setCatalogIndex] = useState(null)
   const { addToCart, addToQuote, openCart, notify } = useShop()
   const navigate = useNavigate()
   const cartProduct = { id: product.id, name: product.name, brand: product.brand, price: product.price, image: product.image }
@@ -75,20 +76,24 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                 ) : (
                   <ImagePlaceholder label="상품 이미지" sx={{ height: '100%' }} />
                 )}
-                <IconButton
-                  aria-label="미니 카탈로그 보기"
-                  onClick={() => setCatalogOpen(true)}
-                  sx={{
-                    position: 'absolute',
-                    right: 8,
-                    bottom: 8,
-                    bgcolor: 'rgba(255,255,255,0.9)',
-                    border: '1px solid #E5E7EB',
-                    '&:hover': { bgcolor: '#fff' },
-                  }}
-                >
-                  <SearchIcon fontSize="small" />
-                </IconButton>
+                {/* 카탈로그 사진이 있는 상품만 돋보기로 팝업 미리보기 가능 (2026-12-17 피드백:
+                    돋보기는 카탈로그를 보여줘야 함 — 기존처럼 사진+정보표 팝업이 아님) */}
+                {product.catalogImages?.length > 0 && (
+                  <IconButton
+                    aria-label="카탈로그 보기"
+                    onClick={() => setCatalogIndex(0)}
+                    sx={{
+                      position: 'absolute',
+                      right: 8,
+                      bottom: 8,
+                      bgcolor: 'rgba(255,255,255,0.9)',
+                      border: '1px solid #E5E7EB',
+                      '&:hover': { bgcolor: '#fff' },
+                    }}
+                  >
+                    <SearchIcon fontSize="small" />
+                  </IconButton>
+                )}
               </Box>
 
               {product.feature && product.feature !== '-' && (
@@ -195,28 +200,39 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
               <RelatedProducts products={product.related} brand={product.brand} />
             </Box>
           )}
+
+          {/* 카탈로그 섹션 시범 적용(2026-12-16, 외측 마이크로미터만): 기존 쇼핑몰 상세 페이지의
+              PDF 카탈로그 페이지 사진을 그대로 보여줌. 이미지가 없는 상품은 섹션 자체가 안 보임.
+              (2026-12-17: 돋보기 팝업만 썸네일+뷰어로 바꾸고, 여기는 그대로 두라는 피드백) */}
+          {product.catalogImages?.length > 0 && (
+            <Box sx={{ mt: { xs: 6, md: 8 }, maxWidth: 880, mx: 'auto' }}>
+              <Box sx={{ px: 1.5, py: 1, bgcolor: '#F7F8FA', border: '1px solid #E5E7EB', borderBottom: 'none', borderRadius: '4px 4px 0 0', fontSize: '0.9375rem', fontWeight: 700 }}>
+                카탈로그
+              </Box>
+              <Box sx={{ border: '1px solid #E5E7EB', borderRadius: '0 0 4px 4px', overflow: 'hidden' }}>
+                {product.catalogImages.map((src, index) => (
+                  <Box
+                    key={index}
+                    component="img"
+                    src={src}
+                    alt={`${product.name} 카탈로그 ${index + 1}페이지`}
+                    sx={{ width: '100%', display: 'block' }}
+                  />
+                ))}
+              </Box>
+            </Box>
+          )}
         </Box>
       </Container>
 
-      {/* 돋보기 아이콘으로 여는 미니 카탈로그 팝업: 이미지 + 정보표를 작은 창에 압축해서 보여줌 */}
-      <Dialog open={catalogOpen} onClose={() => setCatalogOpen(false)} fullWidth maxWidth="xs" aria-labelledby="catalog-title">
-        <DialogTitle id="catalog-title" sx={{ pr: 6, fontSize: '1rem', fontWeight: 700, wordBreak: 'keep-all' }}>
-          <ProductName name={product.name} />
-          <IconButton aria-label="닫기" onClick={() => setCatalogOpen(false)} sx={{ position: 'absolute', top: 10, right: 10 }}>
-            <CloseIcon />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent>
-          <Box sx={{ aspectRatio: '4 / 3', border: '1px solid #E5E7EB', borderRadius: 1, overflow: 'hidden', mb: 2 }}>
-            {product.image ? (
-              <ProductImageZoom src={product.image} alt={product.name} zoom={product.imageZoom} />
-            ) : (
-              <ImagePlaceholder label="상품 이미지" sx={{ height: '100%' }} />
-            )}
-          </Box>
-          <ProductInfoTable product={product} quantity={quantity} onChangeQuantity={setQuantity} dense />
-        </DialogContent>
-      </Dialog>
+      {/* 돋보기 아이콘으로 여는 카탈로그 뷰어: 확대·페이지 넘김 가능 (2026-12-17 피드백) */}
+      <CatalogViewer
+        images={product.catalogImages ?? []}
+        index={catalogIndex}
+        onChangeIndex={setCatalogIndex}
+        onClose={() => setCatalogIndex(null)}
+        title={product.name}
+      />
     </>
   )
 }
