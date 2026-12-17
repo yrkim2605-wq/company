@@ -87,9 +87,14 @@ const RowLabel = ({ children }) => (
 const THUMB_RATIO = 4 / 3
 const getThumbZoom = (product) => (product.imageZoom ?? 1) * THUMB_RATIO
 
+// 빈 칸(products 배열의 null): 실제 상품이 모자라도 칸 너비가 늘어나지 않도록 채워 넣는 자리
+// (2026-12-17 피드백) — 내용 없이 배경만 살짝 다르게 보여줌
+const EMPTY_CELL_SX = { ...cellSx, bgcolor: '#FBFBFC' }
+
 // [관련상품1] 표형 — 상세 페이지 아래쪽의 관련 상품 비교표 (상품이 세로줄, 항목이 가로줄)
 // 맨 아래 '구매' 줄: 자세히보기(사진을 눌러도 열림) / 장바구니 아이콘(1개 바로 담기)
 // 좁은 화면에서는 표 안에서만 가로로 밀어서 볼 수 있음
+// products: null이 섞여 있을 수 있음(빈 칸, RelatedProducts 참고)
 const RelatedProductsTable = ({ products, brand }) => {
   const { addToCart } = useShop()
   const [quickViewProduct, setQuickViewProduct] = useState(null)
@@ -122,11 +127,15 @@ const RelatedProductsTable = ({ products, brand }) => {
           <thead>
             <tr>
               <Box component="td" sx={{ ...cellSx, border: 'none' }} />
-              {products.map((product) => (
-                <Box component="th" scope="col" key={product.id} sx={{ ...headerCellSx, fontWeight: 600 }} title={product.name}>
-                  <Box sx={nameClampSx}><ProductName name={product.name} /></Box>
-                </Box>
-              ))}
+              {products.map((product, index) =>
+                product ? (
+                  <Box component="th" scope="col" key={product.id} sx={{ ...headerCellSx, fontWeight: 600 }} title={product.name}>
+                    <Box sx={nameClampSx}><ProductName name={product.name} /></Box>
+                  </Box>
+                ) : (
+                  <Box component="th" scope="col" key={`empty-${index}`} sx={EMPTY_CELL_SX} />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -136,82 +145,94 @@ const RelatedProductsTable = ({ products, brand }) => {
                 <br />
                 상품
               </RowLabel>
-              {products.map((product) => (
-                <Box component="td" key={product.id} sx={{ ...cellSx, p: 1 }}>
-                  {/* 사진을 눌러도 자세히보기 창이 열림 */}
-                  <ButtonBase
-                    aria-label={`${product.code} 자세히보기`}
-                    onClick={() => setQuickViewProduct(product)}
-                    sx={{
-                      display: 'block',
-                      width: '100%',
-                      borderRadius: 1,
-                      '& img': { transition: 'transform .2s' },
-                      '&:hover img, &:focus-visible img': { transform: `scale(${getThumbZoom(product) * 1.08})` },
-                      '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-                    }}
-                  >
-                    {product.image ? (
-                      // 여백이 넓은 사진을 확대해서 보여줌 (칸 밖으로 나간 부분은 잘라냄)
-                      <Box sx={{ aspectRatio: '4 / 3', overflow: 'hidden', borderRadius: 1 }}>
-                        <Box
-                          component="img"
-                          src={product.image}
-                          alt=""
-                          loading="lazy"
-                          sx={{
-                            display: 'block',
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'contain',
-                            transform: `scale(${getThumbZoom(product)})`,
-                          }}
-                        />
-                      </Box>
-                    ) : (
-                      <ImagePlaceholder label="상품 이미지" sx={{ aspectRatio: '4 / 3', borderRadius: 1 }} />
-                    )}
-                  </ButtonBase>
-                </Box>
-              ))}
+              {products.map((product, index) =>
+                product ? (
+                  <Box component="td" key={product.id} sx={{ ...cellSx, p: 1 }}>
+                    {/* 사진을 눌러도 자세히보기 창이 열림 */}
+                    <ButtonBase
+                      aria-label={`${product.code} 자세히보기`}
+                      onClick={() => setQuickViewProduct(product)}
+                      sx={{
+                        display: 'block',
+                        width: '100%',
+                        borderRadius: 1,
+                        '& img': { transition: 'transform .2s' },
+                        '&:hover img, &:focus-visible img': { transform: `scale(${getThumbZoom(product) * 1.08})` },
+                        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+                      }}
+                    >
+                      {product.image ? (
+                        // 여백이 넓은 사진을 확대해서 보여줌 (칸 밖으로 나간 부분은 잘라냄)
+                        <Box sx={{ aspectRatio: '4 / 3', overflow: 'hidden', borderRadius: 1 }}>
+                          <Box
+                            component="img"
+                            src={product.image}
+                            alt=""
+                            loading="lazy"
+                            sx={{
+                              display: 'block',
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'contain',
+                              transform: `scale(${getThumbZoom(product)})`,
+                            }}
+                          />
+                        </Box>
+                      ) : (
+                        <ImagePlaceholder label="상품 이미지" sx={{ aspectRatio: '4 / 3', borderRadius: 1 }} />
+                      )}
+                    </ButtonBase>
+                  </Box>
+                ) : (
+                  <Box component="td" key={`empty-${index}`} sx={{ ...EMPTY_CELL_SX, p: 1 }} />
+                ),
+              )}
             </tr>
             {rows.map((row) => (
               <tr key={row.label}>
                 <RowLabel>{row.label}</RowLabel>
-                {products.map((product) => (
-                  <Box component="td" key={product.id} sx={cellSx}>
-                    {row.render(product)}
-                  </Box>
-                ))}
+                {products.map((product, index) =>
+                  product ? (
+                    <Box component="td" key={product.id} sx={cellSx}>
+                      {row.render(product)}
+                    </Box>
+                  ) : (
+                    <Box component="td" key={`empty-${index}`} sx={EMPTY_CELL_SX} />
+                  ),
+                )}
               </tr>
             ))}
             <tr>
               <RowLabel>구매</RowLabel>
-              {products.map((product) => (
-                <Box component="td" key={product.id} sx={{ ...cellSx, py: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      size="small"
-                      startIcon={<ZoomInIcon />}
-                      onClick={() => setQuickViewProduct(product)}
-                      aria-label={`${product.code} 자세히보기`}
-                      sx={{ height: 32, px: 1, fontSize: '0.75rem', whiteSpace: 'nowrap', borderColor: '#D5D8DD', '& .MuiButton-startIcon': { mr: 0.25 } }}
-                    >
-                      자세히보기
-                    </Button>
-                    <IconButton
-                      aria-label={`${product.code} 장바구니 담기`}
-                      size="small"
-                      onClick={() => addToCart(toCartProduct(product, brand))}
-                      sx={{ width: 32, height: 32, bgcolor: 'primary.main', color: '#fff', borderRadius: 1, '&:hover': { bgcolor: 'primary.dark' } }}
-                    >
-                      <ShoppingCartOutlinedIcon fontSize="small" />
-                    </IconButton>
+              {products.map((product, index) =>
+                product ? (
+                  <Box component="td" key={product.id} sx={{ ...cellSx, py: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        size="small"
+                        startIcon={<ZoomInIcon />}
+                        onClick={() => setQuickViewProduct(product)}
+                        aria-label={`${product.code} 자세히보기`}
+                        sx={{ height: 32, px: 1, fontSize: '0.75rem', whiteSpace: 'nowrap', borderColor: '#D5D8DD', '& .MuiButton-startIcon': { mr: 0.25 } }}
+                      >
+                        자세히보기
+                      </Button>
+                      <IconButton
+                        aria-label={`${product.code} 장바구니 담기`}
+                        size="small"
+                        onClick={() => addToCart(toCartProduct(product, brand))}
+                        sx={{ width: 32, height: 32, bgcolor: 'primary.main', color: '#fff', borderRadius: 1, '&:hover': { bgcolor: 'primary.dark' } }}
+                      >
+                        <ShoppingCartOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
                   </Box>
-                </Box>
-              ))}
+                ) : (
+                  <Box component="td" key={`empty-${index}`} sx={{ ...EMPTY_CELL_SX, py: 1 }} />
+                ),
+              )}
             </tr>
           </tbody>
         </Box>

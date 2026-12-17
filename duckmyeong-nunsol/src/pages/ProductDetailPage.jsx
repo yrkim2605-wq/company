@@ -194,9 +194,11 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
             </Box>
           </Box>
 
-          {/* 관련 상품이 없으면 이 영역을 숨김 */}
-          {product.related?.length > 0 && (
-            <Box sx={{ mt: { xs: 6, md: 8 }, maxWidth: 880, mx: 'auto' }}>
+          {/* 관련 상품이 하나도 없어도 '없다'고 안내하는 영역은 보여줌(2026-12-17 피드백). 위쪽
+              기능/특징 칸 왼쪽 끝 ~ 견적서 버튼 오른쪽 끝과 너비가 맞도록 너비를 따로 좁히지 않고
+              부모(maxWidth 1080) 그대로 씀 */}
+          {product.related && (
+            <Box sx={{ mt: { xs: 6, md: 8 } }}>
               <RelatedProducts products={product.related} brand={product.brand} />
             </Box>
           )}
@@ -205,7 +207,7 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
               PDF 카탈로그 페이지 사진을 그대로 보여줌. 이미지가 없는 상품은 섹션 자체가 안 보임.
               (2026-12-17: 돋보기 팝업만 썸네일+뷰어로 바꾸고, 여기는 그대로 두라는 피드백) */}
           {product.catalogImages?.length > 0 && (
-            <Box sx={{ mt: { xs: 6, md: 8 }, maxWidth: 880, mx: 'auto' }}>
+            <Box sx={{ mt: { xs: 6, md: 8 } }}>
               <Box sx={{ px: 1.5, py: 1, bgcolor: '#F7F8FA', border: '1px solid #E5E7EB', borderBottom: 'none', borderRadius: '4px 4px 0 0', fontSize: '0.9375rem', fontWeight: 700 }}>
                 카탈로그
               </Box>

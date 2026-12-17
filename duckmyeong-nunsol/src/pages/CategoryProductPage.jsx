@@ -1,51 +1,55 @@
 import { useMemo } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Box, Button, ButtonBase, CircularProgress } from '@mui/material'
+import { Box, ButtonBase, CircularProgress } from '@mui/material'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import ListIcon from '@mui/icons-material/FormatListBulleted'
-import { MEGA_MENU_CATEGORIES } from '../constants/megaMenu'
+import SmallSelect, { PATH_SELECT_WIDTH } from '../components/common/SmallSelect'
+import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
 import useCategoryPage from '../hooks/useCategoryPage'
 import { toDetailProduct } from '../utils/productDetail'
 import { ProductDetail } from './ProductDetailPage'
 
 const crumbSx = { fontSize: '0.8125rem', color: 'text.secondary', '&:hover': { color: 'primary.main' } }
 
-// 상단 경로: HOME > 1차 > 2차(누르면 목록) > 3차  +  오른쪽 '목록으로' 버튼
+// 상단 경로: HOME > 1차 > 2차 > 3차(선택창, 분류 목록 페이지와 같은 네모 칸 모양 — 2026-12-17 피드백)
+//   1차·2차를 바꾸면 그 분류 페이지로 이동. '목록으로' 버튼은 2차 선택창과 기능이 겹쳐서 없애고,
+//   그만큼 선택창들이 줄어들지 않게 공간을 확보함 (2026-12-17 피드백)
 const DetailPath = ({ page, product, onHome }) => {
   const navigate = useNavigate()
   const level1 = MEGA_MENU_CATEGORIES.find((category) => category.sourceId === page.parentId)
+  const level1Options = MEGA_MENU_CATEGORIES.filter((category) => getLevel2Categories(category.sourceId).length > 0).map((category) => ({
+    value: category.sourceId,
+    label: category.name,
+  }))
+  const siblings = getLevel2Categories(page.parentId)
+  const level2Options = siblings.length > 0 ? siblings.map((item) => ({ value: item.id, label: item.name })) : [{ value: page.id, label: page.title }]
   const separator = <ChevronRightIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
 
+  const goLevel1 = (sourceId) => {
+    const first = getLevel2Categories(sourceId)[0]
+    if (first) navigate(`/category/${first.id}`)
+  }
+
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-      <Box component="nav" aria-label="상품 분류 경로" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
-        <ButtonBase onClick={onHome} sx={{ ...crumbSx, fontWeight: 700, color: 'text.primary' }}>
-          HOME
-        </ButtonBase>
-        {level1 && (
-          <>
-            {separator}
-            <Box component="span" sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-              {level1.name}
-            </Box>
-          </>
-        )}
-        {separator}
-        <ButtonBase onClick={() => navigate(product.listPath)} sx={crumbSx}>
-          {product.listTitle}
-        </ButtonBase>
-        {product.subName && (
-          <>
-            {separator}
-            <Box component="span" sx={{ fontSize: '0.8125rem', fontWeight: 700, color: 'text.primary' }}>
-              {product.subName}
-            </Box>
-          </>
-        )}
-      </Box>
-      <Button size="small" variant="outlined" color="inherit" startIcon={<ListIcon />} onClick={() => navigate(product.listPath)} sx={{ borderColor: '#D1D5DB' }}>
-        목록으로
-      </Button>
+    <Box component="nav" aria-label="상품 분류 경로" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+      <ButtonBase onClick={onHome} sx={{ ...crumbSx, fontWeight: 700, color: 'text.primary' }}>
+        HOME
+      </ButtonBase>
+      {separator}
+      <SmallSelect label="1차 분류" value={level1?.sourceId ?? ''} options={level1Options} onChange={(event) => goLevel1(event.target.value)} width={PATH_SELECT_WIDTH} />
+      {separator}
+      <SmallSelect label="2차 분류" value={page.id} options={level2Options} onChange={(event) => navigate(`/category/${event.target.value}`)} width={PATH_SELECT_WIDTH} />
+      {product.subName && (
+        <>
+          {separator}
+          <SmallSelect
+            label="3차 분류"
+            value={product.subName}
+            options={[{ value: product.subName, label: product.subName }]}
+            onChange={() => {}}
+            width={PATH_SELECT_WIDTH}
+          />
+        </>
+      )}
     </Box>
   )
 }

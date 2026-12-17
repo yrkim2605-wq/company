@@ -90,6 +90,15 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
     }
   }, [open, index])
 
+  // 확대 배율이 바뀌면 스크롤 위치를 가운데로 맞춤
+  // (안 그러면 중앙 정렬 때문에 넘치는 영역이 한쪽(상단/좌측)으로 치우쳐서, 그쪽은 스크롤이 음수로 갈 수 없어 이동이 안 됨)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
+  }, [zoomStep])
+
   // 확대했을 때 마우스로 클릭한 채 끌면 스크롤바 대신 바로 이미지를 움직여서 봄
   useEffect(() => {
     if (!isDragging) return undefined
@@ -192,8 +201,10 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
             inset: 0,
             overflow: 'auto',
             display: 'flex',
-            alignItems: fitByWidth ? 'flex-start' : 'center',
-            justifyContent: 'center',
+            // 확대 중엔 넘치는 이미지를 중앙 정렬하면 상단/좌측이 스크롤로 닿지 않는 영역이 되어버려서
+            // flex-start로 두고, 대신 위 useEffect에서 스크롤 위치를 가운데로 맞춰줌
+            alignItems: canPan ? 'flex-start' : fitByWidth ? 'flex-start' : 'center',
+            justifyContent: canPan ? 'flex-start' : 'center',
             cursor: canPan ? (isDragging ? 'grabbing' : 'grab') : 'default',
             userSelect: isDragging ? 'none' : 'auto',
           }}

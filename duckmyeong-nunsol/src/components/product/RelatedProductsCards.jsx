@@ -30,7 +30,8 @@ const InfoLine = ({ label, value }) => (
 
 // [관련상품2] 카드형 — 상세 페이지 아래쪽의 관련 상품 카드 목록
 // 카드 1장 = 사진 → 코드·이름 → 납기·규격 → 가격 → 자세히보기 / 장바구니 버튼
-// 한 줄에 PC 5장, 태블릿 3장, 휴대폰 2장
+// 한 줄에 PC 6장, 태블릿 3장, 휴대폰 2장 (2026-12-17 피드백: 관련 상품 개수를 6개로 고정해서,
+// 다 채워졌을 때 한 줄에 딱 맞게 PC 열 수도 6으로 맞춤)
 const RelatedProductsCards = ({ products, brand }) => {
   const { addToCart } = useShop()
   const [quickViewProduct, setQuickViewProduct] = useState(null)
@@ -44,11 +45,12 @@ const RelatedProductsCards = ({ products, brand }) => {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(5, 1fr)' },
+          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(6, 1fr)' },
           gap: { xs: 1.5, md: 2 },
         }}
       >
-        {products.map((product) => (
+        {products.map((product, index) =>
+          product ? (
           <Box
             key={product.id}
             sx={{
@@ -181,7 +183,14 @@ const RelatedProductsCards = ({ products, brand }) => {
               </Box>
             </Box>
           </Box>
-        ))}
+          ) : (
+            // 빈 칸: 실제 상품이 모자라도 카드 크기가 늘어나지 않도록 채워 넣는 자리(2026-12-17 피드백)
+            <Box
+              key={`empty-${index}`}
+              sx={{ border: `1px solid ${BORDER_COLOR}`, borderRadius: 2, bgcolor: '#FBFBFC', aspectRatio: '1 / 1.6' }}
+            />
+          ),
+        )}
       </Box>
 
       <RelatedQuickView product={quickViewProduct} brand={brand} onClose={() => setQuickViewProduct(null)} />

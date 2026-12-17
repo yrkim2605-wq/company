@@ -9,6 +9,7 @@ import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
 import CategoryThumb from '../components/common/CategoryThumb'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
+import SmallSelect, { PATH_SELECT_WIDTH } from '../components/common/SmallSelect'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
 import { LEVEL2_MERGE_INTO, MEGA_MENU_CATEGORIES, findLevel2, getLevel2Categories } from '../constants/megaMenu'
 import { COMPANY_INFO } from '../constants/siteData'
@@ -17,36 +18,6 @@ import usePageTitle from '../hooks/usePageTitle'
 
 const LINE = '1px solid #D1D5DB'
 const SUB_KEY = 'subId' // 세부(3차) 분류 조건 이름
-
-// 작은 선택창 (브라우저 기본 select: 모바일에서도 쓰기 편함)
-const SmallSelect = ({ label, value, options, onChange, minWidth = 110 }) => (
-  <Box
-    component="select"
-    aria-label={label}
-    value={value}
-    onChange={onChange}
-    sx={{
-      minWidth,
-      maxWidth: 240,
-      height: 28,
-      px: 1,
-      border: LINE,
-      borderRadius: 1,
-      bgcolor: '#fff',
-      font: 'inherit',
-      fontSize: '0.75rem',
-      fontWeight: 500,
-      cursor: 'pointer',
-      '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-    }}
-  >
-    {options.map((option) => (
-      <option key={option.value} value={option.value}>
-        {option.label}
-      </option>
-    ))}
-  </Box>
-)
 
 // 상품 위 필터 전용 선택창 (알약 모양, 값을 고르면 주황색으로 강조)
 const FilterSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
@@ -106,13 +77,13 @@ const Breadcrumb = ({ page, subId, onHome, onSelectSub }) => {
         HOME
       </ButtonBase>
       <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-      <SmallSelect label="1차 분류" value={level1?.sourceId ?? ''} options={level1Options} onChange={(event) => goLevel1(event.target.value)} />
+      <SmallSelect label="1차 분류" value={level1?.sourceId ?? ''} options={level1Options} onChange={(event) => goLevel1(event.target.value)} width={PATH_SELECT_WIDTH} />
       <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-      <SmallSelect label="2차 분류" value={page.id} options={level2Options} onChange={(event) => navigate(`/category/${event.target.value}`)} />
+      <SmallSelect label="2차 분류" value={page.id} options={level2Options} onChange={(event) => navigate(`/category/${event.target.value}`)} width={PATH_SELECT_WIDTH} />
       {page.subCategories.length > 0 && (
         <>
           <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-          <SmallSelect label="3차 분류" value={subId ?? ''} options={level3Options} onChange={(event) => onSelectSub(event.target.value || null)} />
+          <SmallSelect label="3차 분류" value={subId ?? ''} options={level3Options} onChange={(event) => onSelectSub(event.target.value || null)} width={PATH_SELECT_WIDTH} />
         </>
       )}
     </Box>

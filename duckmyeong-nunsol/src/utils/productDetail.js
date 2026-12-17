@@ -2,10 +2,8 @@
 // 직접 만든 상세 데이터(siteData의 PRODUCT_DETAILS)와 같은 항목 이름을 씀
 import { getCatalogImages } from '../constants/catalogImages'
 
-// '카탈로그' 섹션 적용 범위: 외측 마이크로미터(40) 전체 (2026-12-17)
-const CATALOG_PILOT_SOURCE_IDS = new Set(['40'])
-
-const RELATED_LIMIT = 5 // 관련 상품 최대 개수
+const RELATED_LIMIT = 6 // 관련 상품 개수 (2026-12-17 피드백: 5개 → 6개로 고정. 3차 분류 상품이
+// 모자라면 같은 2차 분류 다른 상품으로 채움 — 그래도 2차 분류 전체가 6개가 안 되면 있는 만큼만 보여줌)
 // 기존 쇼핑몰 사진은 흰 여백이 있어서 살짝 확대. 캘리퍼스처럼 긴 제품도 양끝이 잘리지 않도록 1.1배
 // (293-100-20 상세 페이지의 1.76배는 마이크로미터 사진에 맞춘 값이라 여기서는 쓰지 않음)
 const DEFAULT_IMAGE_ZOOM = 1.1
@@ -23,10 +21,12 @@ export const toDetailProduct = (page, product) => {
   const specs = product.allSpecs ?? product.specs ?? []
   const subCategory = page.subCategories.find((sub) => sub.id === product.subId)
 
-  // 관련 상품: 같은 3차 분류(없으면 같은 2차 분류)의 다른 상품 중 가격이 있는 것
+  // 관련 상품: 같은 3차 분류를 먼저 채우고, 그래도 모자라면 같은 2차 분류의 다른 상품으로 보충
+  // (가격이 있는 것만). 2차 분류 전체를 합쳐도 RELATED_LIMIT보다 적으면 있는 만큼만 보여줌
   const siblings = page.products.filter((other) => other.id !== product.id && other.price !== null)
   const sameSub = product.subId ? siblings.filter((other) => other.subId === product.subId) : []
-  const related = (sameSub.length > 0 ? sameSub : siblings).slice(0, RELATED_LIMIT).map((other) => ({
+  const prioritized = sameSub.length > 0 ? [...sameSub, ...siblings.filter((other) => !sameSub.includes(other))] : siblings
+  const related = prioritized.slice(0, RELATED_LIMIT).map((other) => ({
     id: other.id,
     code: other.code || '-',
     name: other.name,
@@ -63,6 +63,7 @@ export const toDetailProduct = (page, product) => {
     listTitle: page.title,
     subName: subCategory?.name ?? null,
     related,
-    catalogImages: CATALOG_PILOT_SOURCE_IDS.has(page.parentId) ? getCatalogImages(product.code) : null,
+    // 카탈로그 사진은 상품 코드로만 매핑되어 있어, 분류와 무관하게 코드 매핑이 있는 상품이면 모두 보여줌 (2026-12-17)
+    catalogImages: getCatalogImages(product.code),
   }
 }
