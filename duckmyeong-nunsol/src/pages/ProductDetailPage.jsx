@@ -96,6 +96,22 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                 )}
               </Box>
 
+              {/* 상품 이미지 바로 아래 보조 사진 (토크조정 마이크로미터의 측정력 조정 장치 등) — 2026-12-18 */}
+              {product.extraImage && (
+                <Box
+                  component="img"
+                  src={product.extraImage}
+                  alt={`${product.name} 측정력 조정 장치`}
+                  sx={{
+                    mt: 1.5,
+                    width: '100%',
+                    display: 'block',
+                    border: '1px solid #E5E7EB',
+                    borderRadius: 1,
+                  }}
+                />
+              )}
+
               {product.feature && product.feature !== '-' && (
                 <Box
                   sx={{

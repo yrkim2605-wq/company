@@ -1,6 +1,7 @@
 // 분류 페이지의 상품 하나 → 상세 페이지(ProductDetail) 화면에 맞는 모양
 // 직접 만든 상세 데이터(siteData의 PRODUCT_DETAILS)와 같은 항목 이름을 씀
 import { getCatalogImages } from '../constants/catalogImages'
+import { getExtraImage } from '../constants/extraImages'
 
 const RELATED_LIMIT = 6 // 관련 상품 개수 (2026-12-17 피드백: 5개 → 6개로 고정. 3차 분류 상품이
 // 모자라면 같은 2차 분류 다른 상품으로 채움 — 그래도 2차 분류 전체가 6개가 안 되면 있는 만큼만 보여줌)
@@ -65,5 +66,7 @@ export const toDetailProduct = (page, product) => {
     related,
     // 카탈로그 사진은 상품 코드로만 매핑되어 있어, 분류와 무관하게 코드 매핑이 있는 상품이면 모두 보여줌 (2026-12-17)
     catalogImages: getCatalogImages(product.code),
+    // 상품 이미지 바로 아래에 보여줄 보조 사진(토크조정 마이크로미터의 측정력 조정 장치 등) — 2026-12-18
+    extraImage: getExtraImage(product.code),
   }
 }

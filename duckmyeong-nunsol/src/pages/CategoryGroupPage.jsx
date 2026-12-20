@@ -18,11 +18,16 @@ import usePageTitle from '../hooks/usePageTitle'
 const LINE = '1px solid #D1D5DB'
 const THUMB_SIZE = 64 // 2차 분류 카드 왼쪽 아이콘 크기
 
-// 외측 마이크로미터(1차 분류번호 40)는 각 2차 분류의 mitutoyosquare.com 첫 상품 사진(600x600, 고화질)에서
-// 팁(측정 조) 부분만 잘라 확대해 둔 사진이 있음 (assets/category/tip/{2차 분류 번호}.jpg). 없는 분류는
-// 기존 2차 분류 대표 사진(item.image)을 그대로 씀
+// 캘리퍼스측정(30)·외측 마이크로미터(40)는 각 2차 분류의 mitutoyosquare.com 첫 상품 사진(600x600, 고화질)에서
+// 조(jaw)·고정나사·팁 부분만 잘라 확대해 둔 사진이 있음 (assets/category/tip/{2차 분류 번호}.jpg,
+// 2026-12-18 피드백으로 캘리퍼스측정 15장 추가 제작). 없는 분류는 getIconImage의 첫 상품 전체 사진으로 대신함
 const TIP_IMAGES = import.meta.glob('../assets/category/tip/*.jpg', { eager: true, import: 'default' })
 const getTipImage = (id) => TIP_IMAGES[`../assets/category/tip/${id}.jpg`] ?? null
+
+// 디지매틱 토크조정(40h0)처럼 조 사진 하나로는 특징이 안 보이는 분류는, 조 사진 옆에 보조 사진을
+// 하나 더 보여줌 (assets/category/tip2/{2차 분류 번호}.jpg). 40h0은 측정력 조정 장치 사진 추가 — 2026-12-18 피드백
+const SECONDARY_TIP_IMAGES = import.meta.glob('../assets/category/tip2/*.jpg', { eager: true, import: 'default' })
+const getSecondaryTipImage = (id) => SECONDARY_TIP_IMAGES[`../assets/category/tip2/${id}.jpg`] ?? null
 
 // 홈 화면 1차 분류(측정장비·광학측정·캘리퍼스측정·외측마이크로미터·인디게이터측정·내측/보어측정·
 // 높이/깊이측정·기준/규범측정)의 2차 분류는 그리드형 카드를 씀 (나머지 1차 분류는 기존 사진 아이콘 리스트형 그대로)
@@ -128,14 +133,19 @@ const ICON_FIRST_PRODUCT_CODE = {
   '9050': '515-322',
   '9060': '184-102',
 }
+// 캘리퍼스측정(30)·외측마이크로미터(40)는 첫 상품 전체 사진 대신, 조(jaw)·고정나사·팁 부분만 잘라
+// 확대한 사진(assets/category/tip/{2차 분류 번호}.jpg)이 있으면 그걸 먼저 씀 — 2026-12-18 피드백
 const getIconImage = (id) => {
+  const tipImage = getTipImage(id)
+  if (tipImage) return tipImage
   const code = ICON_FIRST_PRODUCT_CODE[id]
   return code ? getFirstProductImage(code) : null
 }
 
 // 기본 아이콘 사진 높이(px). 외측(4050)·기어 이 두께(40b0)·나사(40c0)는 사진이 작게 느껴져 30% 더 키움(2026-12-17 피드백)
 const BASE_ICON_IMAGE_HEIGHT = 79
-const ICON_IMAGE_HEIGHT_OVERRIDE = { '4050': 103, '40b0': 103, '40c0': 103 }
+// 표준외측·퀀터외측·합불판정은 크롭 여백이 작아 다른 아이콘보다 커 보여서 20% 축소 — 2026-12-18 피드백
+const ICON_IMAGE_HEIGHT_OVERRIDE = { '4050': 103, '40b0': 103, '40c0': 103, '4010': 63, '4020': 63, '40i0': 63 }
 const getIconImageHeight = (id) => ICON_IMAGE_HEIGHT_OVERRIDE[id] ?? BASE_ICON_IMAGE_HEIGHT
 
 // 작은 선택창 (브라우저 기본 select)
@@ -499,7 +509,9 @@ const ICON_CARD_CODE_TEXT = {
 
 // 외측 마이크로미터 전용 2차 분류 카드: 왼쪽은 선 아이콘, 세로 구분선 오른쪽은 이름+시리즈 코드 (가운데 정렬)
 // (디자인팀 시안 '시안 1 사본 130.jpg' 기준: 칸 하나가 아이콘 칸 / 텍스트 칸으로 나뉜 표 모양)
-const IconGridCard = ({ item, onSelect, displayName, codes }) => (
+const IconGridCard = ({ item, onSelect, displayName, codes }) => {
+  const secondaryImage = getSecondaryTipImage(item.id)
+  return (
   <ButtonBase
     onClick={onSelect}
     sx={{
@@ -537,12 +549,24 @@ const IconGridCard = ({ item, onSelect, displayName, codes }) => (
         transition: 'border-color .15s',
       }}
     >
-      <Box
-        component="img"
-        src={getIconImage(item.id) ?? item.image}
-        alt=""
-        sx={{ width: '100%', height: getIconImageHeight(item.id), objectFit: 'contain' }}
-      />
+      {secondaryImage ? (
+        <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', height: getIconImageHeight(item.id), gap: 0.5 }}>
+          <Box
+            component="img"
+            src={getIconImage(item.id) ?? item.image}
+            alt=""
+            sx={{ width: '100%', height: '50%', objectFit: 'contain' }}
+          />
+          <Box component="img" src={secondaryImage} alt="" sx={{ width: '100%', height: '50%', objectFit: 'contain' }} />
+        </Box>
+      ) : (
+        <Box
+          component="img"
+          src={getIconImage(item.id) ?? item.image}
+          alt=""
+          sx={{ width: '100%', height: getIconImageHeight(item.id), objectFit: 'contain' }}
+        />
+      )}
     </Box>
     <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ flex: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 2 }}>
@@ -563,7 +587,8 @@ const IconGridCard = ({ item, onSelect, displayName, codes }) => (
       </Box>
     </Box>
   </ButtonBase>
-)
+  )
+}
 
 // 이 1차 분류에 속한 2차 분류 전체의 상품을 한 번에 보여주는 '전체 상품' 영역 (2차 분류 목록 아래)
 const GroupProductSection = ({ status, allProducts }) => {
