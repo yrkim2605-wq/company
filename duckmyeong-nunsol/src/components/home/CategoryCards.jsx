@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Box, Container, Paper, Typography } from '@mui/material'
+import { Box, ButtonBase, Container, Typography } from '@mui/material'
 import { CATEGORIES } from '../../constants/siteData'
 
 // 헤더 바로 아래, 히어로 위에 놓이는 카테고리 카드 (기존 덕명눈솔 쇼핑몰의 8개 분류, 같은 순서)
@@ -19,19 +19,21 @@ const CategoryCards = ({ selectedId, onSelect, compact = false }) => {
       aria-label="상품 분류"
       sx={{
         display: 'grid',
-        // minmax(0, 1fr): 긴 이름(외측마이크로미터)이 칸을 밀어 넓히지 않도록 모든 칸 너비를 같게
-        gridTemplateColumns: { xs: 'repeat(4, minmax(0, 1fr))', md: 'repeat(8, minmax(0, 1fr))' },
-        gap: { xs: 1, md: 1.5 },
+        // 칸을 꽉 채우던 1fr 대신 고정 폭을 쓰고 justifyContent로 가운데 모아서, 동그라미끼리
+        // 너무 멀어지지 않게 함 (2026-12-21 피드백: 간격이 너무 넓고 동그라미가 작아 보임.
+        // 배너를 낮춘 만큼 동그라미도 한 번 더 키움)
+        gridTemplateColumns: { xs: 'repeat(4, 92px)', md: 'repeat(8, 128px)' },
+        justifyContent: 'center',
+        columnGap: { xs: 1.5, md: 2.5 },
+        rowGap: { xs: 2, md: 2 },
       }}
     >
       {CATEGORIES.map((category) => {
         const isSelected = selectedId === category.id
         return (
-          <Paper
+          <ButtonBase
             key={category.id}
-            component="button"
             type="button"
-            variant="outlined"
             aria-current={isSelected ? 'page' : undefined}
             onClick={() => open(category)}
             sx={{
@@ -40,39 +42,52 @@ const CategoryCards = ({ selectedId, onSelect, compact = false }) => {
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: { xs: 1, md: 0.5 },
-              px: 0.5,
-              py: { xs: 1.5, md: 1 },
+              gap: { xs: 1, md: 0.75 },
+              py: { xs: 1, md: 0.5 },
               borderRadius: 2,
-              borderColor: isSelected ? 'primary.main' : undefined,
-              bgcolor: isSelected ? '#FFF4ED' : undefined,
               cursor: 'pointer',
-              transition: 'border-color .2s, background-color .2s, box-shadow .2s, transform .2s',
-              '&:hover': {
+              '&:hover .category-circle, &:focus-visible .category-circle': {
                 borderColor: 'primary.main',
-                bgcolor: '#FFF4ED',
-                boxShadow: '0 4px 12px rgba(242,106,27,0.15)',
+                boxShadow: '0 4px 12px rgba(242,106,27,0.2)',
                 transform: 'translateY(-2px)',
               },
               '&:hover img, &:focus-visible img': { transform: 'scale(1.08)' },
+              '&:hover .category-label, &:focus-visible .category-label': { color: 'primary.main' },
               '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
             }}
           >
-            {/* 글자 라벨이 있어서 그림은 장식용(alt 빈 값): 스크린리더가 같은 이름을 두 번 읽지 않게 */}
+            {/* 동그라미 안에 그림: 글자 라벨이 따로 있어서 그림은 장식용(alt 빈 값) */}
             <Box
-              component="img"
-              src={category.image}
-              alt=""
+              className="category-circle"
               sx={{
-                width: 56,
-                height: 56,
-                objectFit: 'contain',
-                mixBlendMode: 'multiply',
-                transition: 'transform .2s',
+                width: { xs: 80, md: 112 },
+                height: { xs: 80, md: 112 },
+                borderRadius: '50%',
+                border: '1px solid',
+                borderColor: isSelected ? 'primary.main' : '#E5E7EB',
+                bgcolor: isSelected ? '#FFF4ED' : '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'border-color .2s, background-color .2s, box-shadow .2s, transform .2s',
               }}
-            />
+            >
+              <Box
+                component="img"
+                src={category.image}
+                alt=""
+                sx={{
+                  width: { xs: 52, md: 70 },
+                  height: { xs: 52, md: 70 },
+                  objectFit: 'contain',
+                  mixBlendMode: 'multiply',
+                  transition: 'transform .2s',
+                }}
+              />
+            </Box>
             <Typography
               variant="body2"
+              className="category-label"
               sx={{
                 fontWeight: isSelected ? 700 : 500,
                 color: isSelected ? 'primary.dark' : 'text.primary',
@@ -84,11 +99,12 @@ const CategoryCards = ({ selectedId, onSelect, compact = false }) => {
                 display: 'flex',
                 alignItems: 'center',
                 fontSize: { xs: '0.75rem', md: '0.8125rem' },
+                transition: 'color .2s',
               }}
             >
               {category.name}
             </Typography>
-          </Paper>
+          </ButtonBase>
         )
       })}
     </Box>

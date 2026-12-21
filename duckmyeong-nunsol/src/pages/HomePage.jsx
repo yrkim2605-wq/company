@@ -8,8 +8,8 @@ import Reveal from '../components/common/Reveal'
 const HomePage = ({ filter, isFiltering, onSearch, onToggleCategory, onShowAll, onClear }) => {
   return (
     <>
-      <CategoryCards selectedId={filter.categoryId} onSelect={onToggleCategory} />
       <HeroSection />
+      <CategoryCards selectedId={filter.categoryId} onSelect={onToggleCategory} />
       <Reveal>
         <ProductSection filter={filter} isFiltering={isFiltering} onShowAll={onShowAll} onClear={onClear} />
       </Reveal>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Container, IconButton, Typography } from '@mui/material'
+import { Box, IconButton, Typography } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import PauseIcon from '@mui/icons-material/Pause'
@@ -67,11 +67,12 @@ const HeroSection = () => {
   }, [isPlaying, isInteracting, slideCount, currentIndex])
 
   return (
-    <Container maxWidth="lg">
-      {/* 다른 섹션과 같은 폭(lg = 1360px).
+    <>
+      {/* 창 너비에 꽉 차게(2026-12-21 피드백): 다른 섹션과 달리 Container로 감싸지 않고 뷰포트 전체 폭을 씀.
           모바일: 이미지 원본 비율(1140:600) 그대로.
-          데스크톱: 배너 전체가 첫 화면에 보이도록 높이를 화면 높이에 맞춰 600~640px로 조절하고,
-          이미지는 위아래만 조금 잘림(좌우는 그대로). 폭이 좁아 원본 비율보다 낮아질 때는 원본 높이까지만 */}
+          데스크톱: 배너 높이를 460~500px로 줄여서(2026-12-21 피드백: 배너는 낮추고 아래 1차 카테고리를
+          더 크게) 카테고리 영역이 첫 화면에 더 넉넉히 보이게 함. 이미지는 위아래만 조금 잘림(좌우는 그대로).
+          폭이 좁아 원본 비율보다 낮아질 때는 원본 높이까지만 */}
       <Box
         component="section"
         aria-roledescription="carousel"
@@ -89,9 +90,8 @@ const HeroSection = () => {
           aspectRatio: { xs: '1140 / 600', md: 'auto' },
           height: {
             xs: 'auto',
-            md: 'min(clamp(600px, calc(100vh - 258px), 640px), calc((100vw - 64px) * 0.5263))',
+            md: 'min(clamp(460px, calc(100vh - 258px), 500px), calc(100vw * 0.5263))',
           },
-          borderRadius: { xs: 2, md: 3 },
           bgcolor: '#0A0A0A',
         }}
       >
@@ -129,11 +129,12 @@ const HeroSection = () => {
           ))}
         </Box>
 
-        {/* 우측 하단 컨트롤: 번호 + 이전/다음/재생 */}
+        {/* 좌측 하단 컨트롤: 번호 + 이전/다음/재생 (배너가 창 너비에 꽉 차면서, 우측에 고정된
+            안내 메뉴(FloatingMenu)가 우측 하단 화살표를 가리게 돼 왼쪽으로 옮김 — 2026-12-21 피드백) */}
         <Box
           sx={{
             position: 'absolute',
-            right: { xs: 6, md: 24 },
+            left: { xs: 6, md: 24 },
             bottom: { xs: 6, md: 24 },
             display: 'flex',
             alignItems: 'center',
@@ -178,7 +179,7 @@ const HeroSection = () => {
           </IconButton>
         </Box>
       </Box>
-    </Container>
+    </>
   )
 }
 

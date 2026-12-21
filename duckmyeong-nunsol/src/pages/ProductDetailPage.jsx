@@ -14,23 +14,38 @@ import CatalogViewer from '../components/product/CatalogViewer'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
 import ProductName from '../components/common/ProductName'
 import { PRODUCT_DETAILS } from '../constants/siteData'
+import { splitNameSubtitle } from '../utils/productName'
 import useShop from '../hooks/useShop'
 import usePageTitle from '../hooks/usePageTitle'
 
 // 버튼 3개 공통 모양
 const actionButtonSx = { height: 48, fontSize: '1rem', fontWeight: 700, borderRadius: 1 }
 
+// 방수(IP 등급)·데이터 출력(SPC) 여부: 분해능/급수 값이나 '기능/특징·용도·참고'에 적힌 표시로 판단.
+// 이름에 '방수'·'출력'·'고정도'가 들어간 경우도 방수 제품으로 봄(293-100-20처럼 IP 표시 없이
+// 고정도 상품도 방수인 경우가 있음) — 2026-12-21 피드백으로 상품명 뒤에 방수O/X·출력O/X 표시
+const WATERPROOF_PATTERN = /IP\d{2}/i
+const hasWaterproof = (product) =>
+  WATERPROOF_PATTERN.test(`${product.resolution ?? ''} ${product.feature ?? ''}`) ||
+  product.name.includes('방수') ||
+  product.name.includes('고정도')
+const hasOutput = (product) => /SPC/i.test(`${product.resolution ?? ''} ${product.feature ?? ''}`) || product.name.includes('출력')
+
 // 상품 상세 화면 (직접 만든 상세 데이터와 분류 페이지 상품이 함께 씀)
 // pathNav: 상단 분류 경로를 바꿀 때 (없으면 대분류 > 중분류 > 소분류 선택창)
 // product.price가 null이면 '가격문의' 상품: 구매 버튼 대신 견적 요청만 보여줌
 export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
-  usePageTitle(`${product.name} | DMNS 덕명눈솔`)
+  // 브라우저 탭 제목은 "이름 = 부가설명" 패턴의 "=" 기호 없이 이름 부분만 (2026-12-21: 탭 제목에
+  // "=" 글자가 그대로 보이던 것을 발견해 고침. 화면의 상품명(ProductName)은 원래부터 그렇게 보여줌)
+  usePageTitle(`${splitNameSubtitle(product.name).title} | DMNS 덕명눈솔`)
   const [quantity, setQuantity] = useState(1)
   // 카탈로그 뷰어에서 지금 보는 페이지. null이면 닫힘 (2026-12-17: 돋보기·썸네일 둘 다 이걸로 염)
   const [catalogIndex, setCatalogIndex] = useState(null)
   const { addToCart, addToQuote, openCart, notify } = useShop()
   const navigate = useNavigate()
   const cartProduct = { id: product.id, name: product.name, brand: product.brand, price: product.price, image: product.image }
+  const waterproof = hasWaterproof(product)
+  const output = hasOutput(product)
 
   // 바로구매: 장바구니에 담고 바로 장바구니 창을 열어 결제로 이어지게 함
   const handleBuyNow = () => {
@@ -86,12 +101,15 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                       position: 'absolute',
                       right: 8,
                       bottom: 8,
-                      bgcolor: 'rgba(255,255,255,0.9)',
+                      width: 40,
+                      height: 40,
+                      bgcolor: '#fff',
                       border: '1px solid #E5E7EB',
-                      '&:hover': { bgcolor: '#fff' },
+                      boxShadow: '0 2px 8px rgba(17,24,39,0.2)',
+                      '&:hover': { bgcolor: '#FFF4ED', borderColor: 'primary.main' },
                     }}
                   >
-                    <SearchIcon fontSize="small" />
+                    <SearchIcon sx={{ fontSize: 22, color: 'primary.main' }} />
                   </IconButton>
                 )}
               </Box>
@@ -172,8 +190,11 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                   sx={{ fontSize: { xs: '1rem', md: '1.125rem' }, lineHeight: 1.5, wordBreak: 'keep-all' }}
                 >
                   <ProductName name={product.name} />
+                  <Box component="span" sx={{ ml: 1, fontWeight: 500, color: '#D1D5DB', whiteSpace: 'nowrap' }}>
+                    방수{waterproof ? 'O' : 'X'} · 출력{output ? 'O' : 'X'}
+                  </Box>
                 </Typography>
-                <Typography sx={{ flexShrink: 0, fontSize: '0.8125rem', color: '#9CA3AF' }}>japan-mitutoyo</Typography>
+                <Typography sx={{ flexShrink: 0, fontSize: '0.8125rem', color: '#E5E7EB' }}>japan-mitutoyo</Typography>
               </Box>
 
               <ProductInfoTable product={product} quantity={quantity} onChangeQuantity={setQuantity} />

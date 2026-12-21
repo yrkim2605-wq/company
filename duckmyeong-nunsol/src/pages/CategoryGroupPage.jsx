@@ -10,6 +10,7 @@ import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
 import CategoryCards from '../components/home/CategoryCards'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
+import { getIconImage, getSecondaryTipImage, getTipImage } from '../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
 import { BRANDS, COMPANY_INFO } from '../constants/siteData'
 import useCategoryGroupProducts from '../hooks/useCategoryGroupProducts'
@@ -18,129 +19,14 @@ import usePageTitle from '../hooks/usePageTitle'
 const LINE = '1px solid #D1D5DB'
 const THUMB_SIZE = 64 // 2차 분류 카드 왼쪽 아이콘 크기
 
-// 캘리퍼스측정(30)·외측 마이크로미터(40)는 각 2차 분류의 mitutoyosquare.com 첫 상품 사진(600x600, 고화질)에서
-// 조(jaw)·고정나사·팁 부분만 잘라 확대해 둔 사진이 있음 (assets/category/tip/{2차 분류 번호}.jpg,
-// 2026-12-18 피드백으로 캘리퍼스측정 15장 추가 제작). 없는 분류는 getIconImage의 첫 상품 전체 사진으로 대신함
-const TIP_IMAGES = import.meta.glob('../assets/category/tip/*.jpg', { eager: true, import: 'default' })
-const getTipImage = (id) => TIP_IMAGES[`../assets/category/tip/${id}.jpg`] ?? null
-
-// 디지매틱 토크조정(40h0)처럼 조 사진 하나로는 특징이 안 보이는 분류는, 조 사진 옆에 보조 사진을
-// 하나 더 보여줌 (assets/category/tip2/{2차 분류 번호}.jpg). 40h0은 측정력 조정 장치 사진 추가 — 2026-12-18 피드백
-const SECONDARY_TIP_IMAGES = import.meta.glob('../assets/category/tip2/*.jpg', { eager: true, import: 'default' })
-const getSecondaryTipImage = (id) => SECONDARY_TIP_IMAGES[`../assets/category/tip2/${id}.jpg`] ?? null
+// 2차 분류 대표 사진(조·고정나사·팁 클로즈업) 관련 함수는 CategoryMegaMenu('전체 카테고리')와
+// 같은 사진을 쓰도록 constants/categoryTipImages.js로 뺌
 
 // 홈 화면 1차 분류(측정장비·광학측정·캘리퍼스측정·외측마이크로미터·인디게이터측정·내측/보어측정·
 // 높이/깊이측정·기준/규범측정)의 2차 분류는 그리드형 카드를 씀 (나머지 1차 분류는 기존 사진 아이콘 리스트형 그대로)
 // 왼쪽 아이콘은 그 2차 분류에서 맨 처음 뜨는 상품의 실제 사진(mitutoyosquare.com 상품 사진, 대부분 600x600 고화질)을 씀.
 // (기존 분류 표 사진(item.image)은 여러 상품이 한 장에 붙어 있어 저화질이라 쓰지 않음 — 2026-12-17 피드백)
 const ICON_SOURCE_IDS = new Set(['10', '20', '30', '40', '50', '60', '70', '90'])
-const FIRST_PRODUCT_IMAGES = import.meta.glob('../assets/product/list/*.jpg', { eager: true, import: 'default' })
-const getFirstProductImage = (code) => FIRST_PRODUCT_IMAGES[`../assets/product/list/${code}.jpg`] ?? null
-
-// 2차 분류 번호 → 그 분류에서 맨 처음 뜨는 상품의 코드 (public/data/categories/{분류번호}.json의 products[0].code)
-// 빠진 분류는 기존 표 사진(item.image)으로 대신함: 상품이 아직 없는 분류(3030, 60e0) +
-// 첫 상품 사진이 광고 배너이거나(3040, 5020) 기존 쇼핑몰에 사진이 아예 없는 분류(3070, 60i0) — 2026-12-17 확인
-const ICON_FIRST_PRODUCT_CODE = {
-  '1010': '357-305',
-  '1020': '191-121',
-  '1030': '355-701',
-  '1040': '356-407',
-  '1050': '363-109-30',
-  '1060': 'QVTP Active 202',
-  '1070': '218-361-11',
-  '1080': '525-311-11',
-  '1090': '178-161-11',
-  '10a0': '178-560-11K',
-  '10b0': '211-541',
-  '10c0': '810-401',
-  '10d0': '354890-SPH-82',
-  '2010': '172-202',
-  '2020': '176-866-10',
-  '2030': '183-210',
-  '3010': '500-205-30',
-  '3020': '500-709-20',
-  '3050': '505-730',
-  '3060': '552-150-10',
-  '3080': '160-127',
-  '3090': '500-196-30',
-  '30a0': '573-716-20',
-  '30b0': '573-601-20',
-  '30c0': '573-643-20',
-  '30d0': '573-645-20',
-  '30e0': '573-651-20',
-  '30f0': '573-621-20',
-  '30g0': '573-634-20',
-  '30h0': '573-661-20',
-  '30i0': '536-171',
-  '4010': '293-100-20',
-  '4020': '293-140-40',
-  '4040': '340-251-30',
-  '4050': '343-250-30',
-  '4060': '422-230-30',
-  '4070': '331-251-30',
-  '4080': '342-451-20',
-  '4090': '395-251-30',
-  '40a0': '323-250-30',
-  '40b0': '324-251-30',
-  '40c0': '326-251-30',
-  '40d0': '314-251-30',
-  '40e0': '317-251-30',
-  '40f0': '389-251-30',
-  '40g0': '700-119-30',
-  '40h0': '227-201-20',
-  '40i0': '510-141',
-  '40j0': '148-142-10',
-  '40k0': '7850',
-  '5010': '543-851K',
-  '5030': '1044A',
-  '5040': '2971AB',
-  '5050': '170-102-12',
-  '5060': '513-404-10A',
-  '5070': '513-304-10H',
-  '5080': '7010S-10',
-  '5090': '547-401A',
-  '50a0': '21AZB760',
-  '6010': '511-211-20',
-  '6020': '511-425-20',
-  '6030': '511-766-20',
-  '6040': '511-813-20',
-  '6050': '526-173-21',
-  '6060': '468-161',
-  '6070': '368-001',
-  '6080': '368-764',
-  '6090': '568-959-10',
-  '60a0': '345-250-30',
-  '60b0': '337-301',
-  '60c0': '133-143',
-  '60d0': '177-220-SK',
-  '60f0': '950-231',
-  '60g0': '04AZA719',
-  '60h0': '208066',
-  '7010': '518-244',
-  '7020': '570-501',
-  '7030': '192-130',
-  '7040': '506-207',
-  '7050': '05GZA033',
-  '7060': '547-211A',
-  '7070': '329-250-30',
-  '7080': '571-253-20',
-  '7090': '571-254-20',
-  '70a0': '900370',
-  '9010': '516-596-60',
-  '9020': '516-701-60',
-  '9030': '611821-016',
-  '9040': '516-438-10',
-  '9050': '515-322',
-  '9060': '184-102',
-}
-// 캘리퍼스측정(30)·외측마이크로미터(40)는 첫 상품 전체 사진 대신, 조(jaw)·고정나사·팁 부분만 잘라
-// 확대한 사진(assets/category/tip/{2차 분류 번호}.jpg)이 있으면 그걸 먼저 씀 — 2026-12-18 피드백
-const getIconImage = (id) => {
-  const tipImage = getTipImage(id)
-  if (tipImage) return tipImage
-  const code = ICON_FIRST_PRODUCT_CODE[id]
-  return code ? getFirstProductImage(code) : null
-}
 
 // 기본 아이콘 사진 높이(px). 외측(4050)·기어 이 두께(40b0)·나사(40c0)는 사진이 작게 느껴져 30% 더 키움(2026-12-17 피드백)
 const BASE_ICON_IMAGE_HEIGHT = 79
@@ -314,8 +200,9 @@ const stripDuplicateWord = (name, word) => name.replace(new RegExp(`\\s*${word}\
 // (다른 1차 분류 이름은 2차 분류 이름과 겹치는 낱말이 뚜렷하지 않아 그대로 둠)
 const DEDUPE_WORD_BY_SOURCE_ID = { 40: '마이크로미터' }
 
-// 외측 마이크로미터(40)는 제목 옆에 세부 분류 수 대신 '디지매틱+아날로그'를 보여줌 (디자인 피드백, 2026-12-16)
-const TITLE_BADGE_BY_SOURCE_ID = { 40: '디지매틱+아날로그' }
+// 제목 옆 보조 설명: 원래는 세부 분류 수('세부 분류 N개')를 보여줬는데, 모든 1차 분류에서
+// '디지매틱+아날로그'로 통일함 (2026-12-21 피드백)
+const TITLE_BADGE_TEXT = '디지매틱+아날로그'
 
 // 코드가 4개 이상이면 카드마다 몇 개까지 보이는지 들쭉날쭉하지 않도록 무조건 3개까지만 보여주고 '…'을 붙임.
 // 3개 이하일 때는 실제 보이는 칸 너비(px)를 재서, 중간에 잘리지 않도록 온전히 들어가는 것까지만 넣고 '…'을 붙임
@@ -832,16 +719,14 @@ const CategoryGroupPage = ({ onHome }) => {
           </Box>
         </Box>
 
-        {/* 제목: 주황 세로 바 + 1차 분류 이름 + 보조 설명(기본은 세부 분류 수, 분류별로 다른 문구를 쓰려면 TITLE_BADGE_BY_SOURCE_ID에 추가) */}
+        {/* 제목: 주황 세로 바 + 1차 분류 이름 + 보조 설명(TITLE_BADGE_TEXT) */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: { xs: 2.5, md: 3 }, pb: 2, mb: 3, borderBottom: '1px solid #EEF0F2' }}>
           <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
           <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
             {level1.name}
           </Typography>
           {level2List.length > 0 && (
-            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-              {TITLE_BADGE_BY_SOURCE_ID[sourceId] ?? `세부 분류 ${level2List.length}개`}
-            </Typography>
+            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{TITLE_BADGE_TEXT}</Typography>
           )}
         </Box>
 

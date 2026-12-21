@@ -15,6 +15,10 @@ const BRAND_NAMES = { mitutoyo: 'Mitutoyo' }
 
 const findSpec = (specs, labels) => specs.find((spec) => labels.includes(spec.label))?.value ?? '-'
 
+// 사진이 아직 없는 12개 상품(나이프 엣지·포인트·블레이드·튜브 캘리퍼스)의 '참고' 사양에 내부용
+// "(임시 등록)" 메모가 그대로 남아있어 고객에게 보이고 있었음 — 2026-12-21 피드백으로 화면에서는 지움
+const stripInternalNote = (text) => text.replace(/\s*\(임시\s*등록\)/g, '').trim()
+
 // 재고 표시 → 관련 상품 표의 '납기' 칸 (재고보유는 즉시납품으로)
 const toDelivery = (stock) => (stock === '재고보유' ? '즉시납품' : stock || '재고문의')
 
@@ -54,7 +58,8 @@ export const toDetailProduct = (page, product) => {
     feature:
       specs
         .filter((spec) => ['기능/특징', '용도', '참고'].includes(spec.label))
-        .map((spec) => spec.value)
+        .map((spec) => stripInternalNote(spec.value))
+        .filter(Boolean)
         .join(' / ') || '-',
     shipping: '주문시 결제',
     consultant: '대표전화 상담',

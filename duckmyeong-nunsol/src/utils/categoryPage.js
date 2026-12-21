@@ -86,9 +86,15 @@ const deriveMicrometerFilterFields = (product) => {
 export const mergeCategoryPages = (base, extras) => {
   const hasMicrometerFilters = base.filters.some((filter) => ['range', 'resolution', 'waterproof', 'output'].includes(filter.key))
   const extraProducts = extras.flatMap((page) =>
-    page.products.map((product) =>
-      hasMicrometerFilters ? deriveMicrometerFilterFields({ ...product, brand: product.brand?.toLowerCase() ?? product.brand }) : product,
-    ),
+    page.products.map((product) => {
+      const withFields = hasMicrometerFilters
+        ? deriveMicrometerFilterFields({ ...product, brand: product.brand?.toLowerCase() ?? product.brand })
+        : product
+      // 상세 페이지 주소는 합쳐진 뒤의 분류 번호(base.id)로 다시 맞춤. 그대로 두면 합치면서
+      // 목록에서 사라진 원래 분류 번호(여기서는 4030)로 연결돼 '분류를 찾을 수 없음' 처리로
+      // 홈으로 튕겨나감 — 2026-12-21: 표준외측의 아날로그 5개 세부 분류(70개 상품) 전부 이 문제였음
+      return { ...withFields, detailPath: `/category/${base.id}/${product.id}` }
+    }),
   )
   const products = [...base.products, ...extraProducts]
 

@@ -7,6 +7,7 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import AddIcon from '@mui/icons-material/Add'
 import { BRANDS, COMPANY_INFO } from '../../constants/siteData'
+import { getIconImage, getSecondaryTipImage } from '../../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../../constants/megaMenu'
 import useShop from '../../hooks/useShop'
 import CategoryThumb from '../common/CategoryThumb'
@@ -61,8 +62,40 @@ const ITEM_HEIGHT = 60 // 한 칸 높이 (사진 + 위아래 여백). 이름이 
 const ITEM_THUMB_WIDTH = 96 // 사진 너비 (높이는 비율에 맞춰 약 37px)
 const ITEM_HOVER_BG = '#F3F4F6' // 마우스 오버 연회색
 
+// 1차 분류를 누른 페이지(CategoryGroupPage)와 같은 사진을 쓰는 1차 분류 번호. 거기서는 조(jaw)·고정나사
+// 클로즈업 사진(getIconImage)을 쓰는데, 여기 '전체 카테고리' 메뉴는 기존 저화질 분류 표 사진(item.image)을
+// 써서 서로 달라 보였음 — 2026-12-21 피드백으로 캘리퍼스측정(30)·외측 마이크로미터(40)부터 맞춤
+const TIP_IMAGE_SOURCE_IDS = new Set(['30', '40'])
+const TIP_THUMB_HEIGHT = ITEM_HEIGHT - 16
+
+// CategoryThumb(기존 저화질 분류 표 사진 전용 크롭)과 달리, 이미 제품만 깔끔하게 잘라 둔 조 클로즈업
+// 사진은 크롭 없이 그대로 보여줌. 보조 사진(getSecondaryTipImage)이 있으면 위아래로 나눠 보여줌
+// (CategoryGroupPage의 IconGridCard와 같은 방식)
+const TipThumb = ({ id, fallbackSrc, width = ITEM_THUMB_WIDTH }) => {
+  const mainImage = getIconImage(id) ?? fallbackSrc
+  const secondaryImage = getSecondaryTipImage(id)
+  return (
+    <Box
+      sx={{
+        width,
+        height: TIP_THUMB_HEIGHT,
+        flexShrink: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 0.5,
+        bgcolor: '#fff',
+        borderRadius: 0.75,
+        overflow: 'hidden',
+      }}
+    >
+      <Box component="img" src={mainImage} alt="" loading="lazy" sx={{ width: '100%', height: secondaryImage ? '50%' : '100%', objectFit: 'contain' }} />
+      {secondaryImage && <Box component="img" src={secondaryImage} alt="" loading="lazy" sx={{ width: '100%', height: '50%', objectFit: 'contain' }} />}
+    </Box>
+  )
+}
+
 // 오른쪽 2차 분류 1개: 사진 + 이름 (누르면 그 분류 페이지로 이동)
-const Level2Item = ({ item, onSelect }) => (
+const Level2Item = ({ item, onSelect, useTipImage }) => (
   <ButtonBase
     onClick={onSelect}
     sx={{
@@ -82,7 +115,11 @@ const Level2Item = ({ item, onSelect }) => (
       },
     }}
   >
-    <CategoryThumb src={item.image} width={ITEM_THUMB_WIDTH} />
+    {useTipImage ? (
+      <TipThumb id={item.id} fallbackSrc={item.image} width={ITEM_THUMB_WIDTH} />
+    ) : (
+      <CategoryThumb src={item.image} width={ITEM_THUMB_WIDTH} />
+    )}
     <Box
       component="span"
       className="item-name"
@@ -273,7 +310,12 @@ const CategoryMegaMenu = ({ onClose }) => {
             // 3열, 열 너비는 똑같이 나누고 가로·세로 간격을 8px로 통일
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, alignItems: 'center' }}>
               {level2List.map((item) => (
-                <Level2Item key={item.id} item={item} onSelect={() => openLevel2(item.id)} />
+                <Level2Item
+                  key={item.id}
+                  item={item}
+                  onSelect={() => openLevel2(item.id)}
+                  useTipImage={TIP_IMAGE_SOURCE_IDS.has(active.sourceId)}
+                />
               ))}
             </Box>
           ) : (

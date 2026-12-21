@@ -1,11 +1,8 @@
-import hero1 from '../assets/hero/hero1.jpg'
-import hero2 from '../assets/hero/hero2.jpg'
-import hero3 from '../assets/hero/hero3.jpg'
-import hero4 from '../assets/hero/hero4.jpg'
-import hero5 from '../assets/hero/hero5.jpg'
-import hero6 from '../assets/hero/hero6.jpg'
-import hero7 from '../assets/hero/hero7.jpg'
-import hero8 from '../assets/hero/hero8.jpg'
+import banner1 from '../assets/hero/banner1.jpg'
+import banner2 from '../assets/hero/banner2.jpg'
+import banner3 from '../assets/hero/banner3.jpg'
+import banner4 from '../assets/hero/banner4.jpg'
+import banner5 from '../assets/hero/banner5.jpg'
 
 import optical from '../assets/category/optical.jpg'
 import reference from '../assets/category/reference.jpg'
@@ -35,13 +32,13 @@ import productCounter from '../assets/product/product-counter.jpg'
 import detailMicrometer from '../assets/product/detail-293-100-20.jpg'
 import { getCatalogImages } from './catalogImages'
 
-// 첫 슬라이드는 제품 홍보(CRYSTA-Apex V), 공식 대리점 소개(hero1)는 마지막으로
-export const HERO_SLIDES = [hero3, hero2, hero4, hero5, hero6, hero7, hero8, hero1]
+// 첫 슬라이드는 제품 홍보(CRYSTA-Apex V), 공식 대리점 소개(banner1)는 마지막으로
+// (2026-12-21: 배너1~5를 1920x480(4:1) 비율로 다시 받아 전부 교체. banner4/5는 내용이 서로 바뀌어 다시 받음)
+export const HERO_SLIDES = [banner3, banner2, banner5, banner4, banner1]
 
 // 슬라이드별 이미지 위치(위아래가 잘릴 때 어느 쪽을 더 자를지). 값이 클수록 위쪽을 더 많이 자름. 없으면 가운데
-export const HERO_OBJECT_POSITIONS = {
-  [hero2]: 'center 60%', // MiSTAR 555: 아래 기능 알약이 덜 잘리도록 위쪽을 더 자름
-}
+// 새 배너들은 4:1 비율로 제작되어 위아래가 거의 잘리지 않아 현재는 비워둠
+export const HERO_OBJECT_POSITIONS = {}
 
 // 메뉴 항목의 action 종류
 // quote: 견적·상담 요청 창 열기(title이 요청 항목 이름) / route: 페이지 이동 / scroll: 해당 id 위치로 이동 / tel: 전화 연결 / soon: 준비 중 안내
@@ -283,7 +280,7 @@ export const PRODUCT_DETAILS = {
     code: '293-100-20',
     categoryId: 'micrometer',
     paths: ['외측 마이크로미터 표준외측', '디지매틱 경제형'],
-    name: '디지매틱 외측 마이크로-고정도 ,0.1μm = 방수O, 출력X',
+    name: '디지매틱 외측 마이크로-고정도 ,0.1μm',
     brand: 'Mitutoyo-Japan',
     price: 1606800,
     image: detailMicrometer,
