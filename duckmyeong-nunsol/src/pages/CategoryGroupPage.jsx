@@ -145,7 +145,9 @@ const getIconImage = (id) => {
 // 기본 아이콘 사진 높이(px). 외측(4050)·기어 이 두께(40b0)·나사(40c0)는 사진이 작게 느껴져 30% 더 키움(2026-12-17 피드백)
 const BASE_ICON_IMAGE_HEIGHT = 79
 // 표준외측·퀀터외측·합불판정은 크롭 여백이 작아 다른 아이콘보다 커 보여서 20% 축소 — 2026-12-18 피드백
-const ICON_IMAGE_HEIGHT_OVERRIDE = { '4050': 103, '40b0': 103, '40c0': 103, '4010': 63, '4020': 63, '40i0': 63 }
+// 다이얼 캘리퍼스(3050)도 원형 게이지가 다른 아이콘보다 커 보여서 20% 축소 — 2026-12-21 피드백
+// 튜브(30h0)는 조 클로즈업 사진이 커 보여서 10% 축소 — 2026-12-21 피드백
+const ICON_IMAGE_HEIGHT_OVERRIDE = { '4050': 103, '40b0': 103, '40c0': 103, '4010': 63, '4020': 63, '40i0': 63, '3050': 63, '30h0': 69 }
 const getIconImageHeight = (id) => ICON_IMAGE_HEIGHT_OVERRIDE[id] ?? BASE_ICON_IMAGE_HEIGHT
 
 // 작은 선택창 (브라우저 기본 select)
