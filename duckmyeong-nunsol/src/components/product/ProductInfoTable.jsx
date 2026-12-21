@@ -1,10 +1,12 @@
-import { Box } from '@mui/material'
+import { Box, ButtonBase } from '@mui/material'
 import QuantityStepper from '../common/QuantityStepper'
+import useNavAction from '../../hooks/useNavAction'
 
-const HIGHLIGHT_LABEL_BG = '#FFF4ED' // 강조 항목 이름 칸 (예: 권장가격) - 연한 살구색
-const HIGHLIGHT_VALUE_BG = '#FFF4ED' // 강조 내용 칸 (예: 가격) - 연한 살구색
-const LABEL_BG = '#fff' // 회색 테마 없이 흰색으로 통일
+// 기능/특징 박스도 연주황이라 회색 배경까지 있으면 표가 번잡해 보인다는 2026-12-21 피드백으로 배경색은
+// 빼고, 구매수량/합계금액 칸은 테두리를 조금 더 진하게 해서 최소한의 구분만 남김
+const LABEL_BG = '#fff'
 const BORDER = '1px solid #E5E7EB'
+const HIGHLIGHT_BORDER = '1px solid #D1D5DB'
 
 // 표 한 칸 (항목명 dt + 내용 dd)
 // 넓은 화면: 한 줄에 2쌍(4칸) / 좁은 화면: 한 줄에 1쌍(2칸)
@@ -19,13 +21,13 @@ const InfoCell = ({ label, children, isWide, isHighlight, dense }) => (
         justifyContent: 'center',
         px: 1,
         py: 1,
-        bgcolor: isHighlight ? HIGHLIGHT_LABEL_BG : LABEL_BG,
+        bgcolor: LABEL_BG,
         fontWeight: 700,
         fontSize: '0.8125rem',
         textAlign: 'center',
         wordBreak: 'keep-all',
-        borderRight: BORDER,
-        borderBottom: BORDER,
+        borderRight: isHighlight ? HIGHLIGHT_BORDER : BORDER,
+        borderBottom: isHighlight ? HIGHLIGHT_BORDER : BORDER,
       }}
     >
       {label}
@@ -43,9 +45,9 @@ const InfoCell = ({ label, children, isWide, isHighlight, dense }) => (
         fontSize: '0.8125rem',
         textAlign: 'center',
         wordBreak: 'keep-all',
-        bgcolor: isHighlight ? HIGHLIGHT_VALUE_BG : '#fff',
-        borderRight: BORDER,
-        borderBottom: BORDER,
+        bgcolor: '#fff',
+        borderRight: isHighlight ? HIGHLIGHT_BORDER : BORDER,
+        borderBottom: isHighlight ? HIGHLIGHT_BORDER : BORDER,
         gridColumn: isWide && !dense ? { md: 'span 3' } : undefined,
       }}
     >
@@ -58,6 +60,7 @@ const InfoCell = ({ label, children, isWide, isHighlight, dense }) => (
 // price가 null이면 '가격문의'로 표시
 // dense: 미니 카탈로그 팝업처럼 좁은 칸 안에 넣을 때 (화면 폭과 상관없이 1쌍씩 세로로)
 const ProductInfoTable = ({ product, quantity, onChangeQuantity, dense }) => {
+  const handleNavAction = useNavAction()
   const isQuoteOnly = product.price === null
   const total = isQuoteOnly ? null : product.price * quantity
 
@@ -79,14 +82,23 @@ const ProductInfoTable = ({ product, quantity, onChangeQuantity, dense }) => {
         </Box>
       </InfoCell>
       <InfoCell label="규격" dense={dense}>{product.size}</InfoCell>
-      <InfoCell label="로그인 가격" dense={dense}>로그인 후 가격 확인</InfoCell>
+      {/* 실제 값이 아니라 안내 문구라서, 다른 칸과 헷갈리지 않게 회색 이탤릭으로 구분 — 2026-12-21 피드백.
+          누르면 헤더의 로그인 버튼과 같은 동작(로그인 화면이 따로 없어 '준비 중' 안내) */}
+      <InfoCell label="로그인 가격" dense={dense}>
+        <ButtonBase
+          onClick={() => handleNavAction({ id: 'login', action: { type: 'soon' } })}
+          sx={{ color: 'text.secondary', fontStyle: 'italic', fontSize: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+        >
+          로그인 후 가격 확인
+        </ButtonBase>
+      </InfoCell>
       <InfoCell label="분해능/급수" dense={dense}>{product.resolution}</InfoCell>
       <InfoCell label="정도" dense={dense}>{product.accuracy}</InfoCell>
       <InfoCell label="구매수량" isHighlight dense={dense}>
         <QuantityStepper value={quantity} name={product.name} onChange={onChangeQuantity} />
       </InfoCell>
       <InfoCell label="총 합계금액" isHighlight dense={dense}>
-        <Box component="strong" aria-live="polite">
+        <Box component="strong" aria-live="polite" sx={{ fontSize: '0.9375rem' }}>
           {isQuoteOnly ? '견적 후 안내' : `${total.toLocaleString()}원`}
         </Box>
       </InfoCell>

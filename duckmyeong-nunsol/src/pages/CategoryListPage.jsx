@@ -90,14 +90,17 @@ const Breadcrumb = ({ page, subId, onHome, onSelectSub }) => {
 }
 
 // 3차 분류별 상품 코드 모음 (2차 분류 카드(CategoryGroupPage)와 같은 방식으로, 실제 상품 데이터에서
-// 코드를 모아 보조 정보로 보여줌 — 2026-12-21 피드백). 상품에 subId가 없는 자동 수집 데이터는 빈 배열
+// 코드를 모아 보조 정보로 보여줌 — 2026-12-21 피드백). 상품에 subId가 없는 자동 수집 데이터는 빈 배열.
+// 코드 전체(예: 253-533) 대신 앞자리 시리즈 번호(253)만 모아서 중복을 뺌 — 같은 시리즈 번호를 여러 번
+// 반복해서 보여주지 않으려는 2026-12-21 피드백
 const useCodesBySubId = (products) =>
   useMemo(
     () =>
       products.reduce((acc, product) => {
         if (!product.subId) return acc
+        const series = product.code.split('-')[0]
         acc[product.subId] = acc[product.subId] || []
-        acc[product.subId].push(product.code)
+        if (!acc[product.subId].includes(series)) acc[product.subId].push(series)
         return acc
       }, {}),
     [products],
@@ -110,8 +113,8 @@ const SubCategoryArea = ({ page, subId, onSelectSub }) => {
   return (
     <Box>
       {page.subCategories.length > 0 && (
-        // 2차 분류 카드(CategoryGroupPage의 Level2Card)와 같은 틀: 이름은 굵게 위, 코드는 그 아래
-        // 한 줄로 — 코드가 길어서 이름 옆에 붙이면 너무 빡빡했음 — 2026-12-21 피드백. 이미지는 뺌
+        // 2차 분류 카드(CategoryGroupPage의 Level2Card)와 같은 틀을 쓰되, 코드가 시리즈 번호만 남아
+        // 짧아져서(2026-12-21) 이름 오른쪽에 한 줄로 넣고 칸 높이를 줄임 — 2026-12-21 피드백. 이미지는 뺌
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.25 }}>
           {page.subCategories.map((sub) => {
             const isActive = subId === sub.id
@@ -122,11 +125,14 @@ const SubCategoryArea = ({ page, subId, onSelectSub }) => {
                 onClick={() => onSelectSub(isActive ? null : sub.id)}
                 aria-pressed={isActive}
                 sx={{
-                  display: 'block',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1,
                   width: '100%',
-                  minHeight: 64,
+                  minHeight: 44,
                   px: 2,
-                  py: 1.25,
+                  py: 1,
                   border: '1px solid',
                   borderColor: isActive ? 'primary.main' : '#E5E7EB',
                   borderRadius: 2,
@@ -142,10 +148,10 @@ const SubCategoryArea = ({ page, subId, onSelectSub }) => {
                   },
                 }}
               >
-                <Box component="span" className="sub-name" sx={{ display: 'block', fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all', transition: 'color .15s' }}>
+                <Box component="span" className="sub-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all', flexShrink: 0, transition: 'color .15s' }}>
                   {sub.name}
                 </Box>
-                <SeriesCode codes={codes} sx={{ mt: 0.25 }} />
+                <SeriesCode codes={codes} sx={{ flex: 1, minWidth: 0, textAlign: 'right' }} />
               </ButtonBase>
             )
           })}

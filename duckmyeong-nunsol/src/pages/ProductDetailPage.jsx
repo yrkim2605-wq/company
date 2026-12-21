@@ -140,25 +140,44 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                     minHeight: { md: 0 },
                     display: 'flex',
                     flexDirection: 'column',
-                    border: '1px solid #E5E7EB',
+                    border: '1px solid #FFDCC0',
                     borderRadius: 1,
                     overflow: 'hidden',
                   }}
                 >
+                  {/* 눈에 더 잘 띄도록 회색 대신 연한 주황색으로 — 2026-12-21 피드백. 제목은 주황 글씨 대신
+                      진한 색 + 왼쪽 주황 막대로, 본문은 14px/굵기 600 + 세로 중앙 정렬로 가독성 개선 */}
                   <Box
                     sx={{
                       px: 1.5,
                       py: 0.75,
-                      bgcolor: '#F7F8FA',
-                      borderBottom: '1px solid #E5E7EB',
+                      bgcolor: '#FFE9D4',
+                      borderBottom: '1px solid #FFDCC0',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.75,
                       fontSize: '0.8125rem',
                       fontWeight: 700,
+                      color: '#292929',
                       flexShrink: 0,
                     }}
                   >
+                    <Box component="span" sx={{ width: 3, height: 14, bgcolor: 'primary.main', flexShrink: 0 }} />
                     기능/특징
                   </Box>
-                  <Typography sx={{ px: 1.5, py: 1.25, fontSize: '0.8125rem', lineHeight: 1.6, wordBreak: 'keep-all' }}>
+                  <Typography
+                    sx={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      px: 1.5,
+                      py: 1.25,
+                      fontSize: '0.875rem',
+                      fontWeight: 700,
+                      lineHeight: 1.6,
+                      wordBreak: 'keep-all',
+                    }}
+                  >
                     {product.feature}
                   </Typography>
                 </Box>
