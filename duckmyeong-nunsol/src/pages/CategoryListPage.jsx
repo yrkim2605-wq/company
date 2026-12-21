@@ -7,8 +7,7 @@ import GridViewIcon from '@mui/icons-material/GridView'
 import ViewListIcon from '@mui/icons-material/ViewList'
 import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
-import CategoryThumb from '../components/common/CategoryThumb'
-import ImagePlaceholder from '../components/common/ImagePlaceholder'
+import SeriesCode from '../components/common/SeriesCode'
 import SmallSelect, { PATH_SELECT_WIDTH } from '../components/common/SmallSelect'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
 import { LEVEL2_MERGE_INTO, MEGA_MENU_CATEGORIES, findLevel2, getLevel2Categories } from '../constants/megaMenu'
@@ -90,72 +89,71 @@ const Breadcrumb = ({ page, subId, onHome, onSelectSub }) => {
   )
 }
 
-// 세부 분류 버튼 사진: 직접 넣은 사진은 그대로, 기존 쇼핑몰 그림은 글자 부분을 잘라서
-const SubImage = ({ sub }) => {
-  if (sub.imageType === 'band') return <CategoryThumb src={sub.image} width={64} />
+// 3차 분류별 상품 코드 모음 (2차 분류 카드(CategoryGroupPage)와 같은 방식으로, 실제 상품 데이터에서
+// 코드를 모아 보조 정보로 보여줌 — 2026-12-21 피드백). 상품에 subId가 없는 자동 수집 데이터는 빈 배열
+const useCodesBySubId = (products) =>
+  useMemo(
+    () =>
+      products.reduce((acc, product) => {
+        if (!product.subId) return acc
+        acc[product.subId] = acc[product.subId] || []
+        acc[product.subId].push(product.code)
+        return acc
+      }, {}),
+    [products],
+  )
+
+// 제목 아래: 세부(3차) 분류 버튼들 (누르면 그 분류 상품만, 다시 누르면 전체)
+const SubCategoryArea = ({ page, subId, onSelectSub }) => {
+  const codesBySubId = useCodesBySubId(page.products)
+
   return (
-    <Box sx={{ width: 56, height: 28, flexShrink: 0, borderRadius: 0.75, overflow: 'hidden' }}>
-      {sub.image ? (
-        <Box component="img" src={sub.image} alt="" sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-      ) : (
-        <ImagePlaceholder label="" sx={{ height: '100%', '& svg': { fontSize: 16 } }} />
+    <Box>
+      {page.subCategories.length > 0 && (
+        // 2차 분류 카드(CategoryGroupPage의 Level2Card)와 같은 틀: 이름은 굵게 위, 코드는 그 아래
+        // 한 줄로 — 코드가 길어서 이름 옆에 붙이면 너무 빡빡했음 — 2026-12-21 피드백. 이미지는 뺌
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.25 }}>
+          {page.subCategories.map((sub) => {
+            const isActive = subId === sub.id
+            const codes = codesBySubId[sub.id] ?? []
+            return (
+              <ButtonBase
+                key={sub.id}
+                onClick={() => onSelectSub(isActive ? null : sub.id)}
+                aria-pressed={isActive}
+                sx={{
+                  display: 'block',
+                  width: '100%',
+                  minHeight: 64,
+                  px: 2,
+                  py: 1.25,
+                  border: '1px solid',
+                  borderColor: isActive ? 'primary.main' : '#E5E7EB',
+                  borderRadius: 2,
+                  bgcolor: isActive ? '#FFF4ED' : '#fff',
+                  textAlign: 'left',
+                  transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+                  '& .sub-name': { color: isActive ? 'primary.main' : 'inherit' },
+                  '&:hover, &:focus-visible': {
+                    borderColor: 'primary.main',
+                    bgcolor: '#FFF9F5',
+                    boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
+                    '& .sub-name': { color: 'primary.main' },
+                  },
+                }}
+              >
+                <Box component="span" className="sub-name" sx={{ display: 'block', fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all', transition: 'color .15s' }}>
+                  {sub.name}
+                </Box>
+                <SeriesCode codes={codes} sx={{ mt: 0.25 }} />
+              </ButtonBase>
+            )
+          })}
+        </Box>
       )}
     </Box>
   )
 }
-
-// 제목 아래: 대표 이미지 + 세부(3차) 분류 버튼들 (누르면 그 분류 상품만, 다시 누르면 전체)
-const SubCategoryArea = ({ page, subId, onSelectSub }) => (
-  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '180px 1fr' }, gap: 2.5, alignItems: 'start' }}>
-    <Box sx={{ aspectRatio: '1 / 1', border: LINE, borderRadius: 2, overflow: 'hidden', display: { xs: 'none', sm: 'block' } }}>
-      {page.image ? (
-        // 상품 사진은 흰 여백이 넓어서 확대해 제품이 칸을 채우게 함 (넘치는 여백은 잘림)
-        <Box
-          component="img"
-          src={page.image}
-          alt={page.title}
-          sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${page.imageZoom ?? 1})` }}
-        />
-      ) : (
-        <ImagePlaceholder label="대표 이미지" sx={{ height: '100%' }} />
-      )}
-    </Box>
-    {page.subCategories.length > 0 && (
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.25 }}>
-        {page.subCategories.map((sub) => {
-          const isActive = subId === sub.id
-          return (
-            <ButtonBase
-              key={sub.id}
-              onClick={() => onSelectSub(isActive ? null : sub.id)}
-              aria-pressed={isActive}
-              sx={{
-                justifyContent: 'flex-start',
-                gap: 1.5,
-                minHeight: 38,
-                px: 1,
-                py: 0.5,
-                border: '1px solid',
-                borderColor: isActive ? 'primary.main' : '#D1D5DB',
-                borderRadius: 1.5,
-                bgcolor: isActive ? '#FFF4ED' : '#fff',
-                textAlign: 'left',
-                transition: 'border-color .15s, background-color .15s',
-                '& .sub-name': { color: isActive ? 'primary.main' : 'inherit', fontWeight: isActive ? 700 : 500 },
-                '&:hover, &:focus-visible': { borderColor: 'primary.main', bgcolor: '#FFF4ED', '& .sub-name': { color: 'primary.main' } },
-              }}
-            >
-              <SubImage sub={sub} />
-              <Box component="span" className="sub-name" sx={{ fontSize: '0.8125rem', lineHeight: 1.35, wordBreak: 'keep-all' }}>
-                {sub.name}
-              </Box>
-            </ButtonBase>
-          )
-        })}
-      </Box>
-    )}
-  </Box>
-)
 
 // 선택한 조건 (주황 알약, X를 누르면 해제)
 const SelectedChips = ({ filters, selected, onToggle }) => {
@@ -262,31 +260,34 @@ const CategoryList = ({ page, onHome }) => {
       <Breadcrumb page={page} subId={subId} onHome={goHome} onSelectSub={selectSub} />
 
       <Box sx={{ mt: { xs: 2.5, md: 3.5 } }}>
-        <Typography
-          variant="h2"
-          component="h1"
-          sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5, fontSize: { xs: '1.125rem', md: '1.25rem' } }}
-        >
-          <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
-          {page.title}
-        </Typography>
+        {/* 제목 줄 오른쪽에 필터를 같이 둠 — 2026-12-21 피드백 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5, mb: 2.5 }}>
+          <Typography
+            variant="h2"
+            component="h1"
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: { xs: '1.125rem', md: '1.25rem' } }}
+          >
+            <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
+            {page.title}
+          </Typography>
+
+          {page.filters.length > 0 && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              {page.filters.map((filter) => (
+                <FilterSelect
+                  key={filter.key}
+                  label={filter.label}
+                  value={selected[filter.key]?.[0] ?? ''}
+                  options={[{ value: '', label: filter.label }, ...filter.options]}
+                  onChange={(event) => setFilterValue(filter.key, event.target.value)}
+                  minWidth={110}
+                />
+              ))}
+            </Box>
+          )}
+        </Box>
 
         <SubCategoryArea page={page} subId={subId} onSelectSub={selectSub} />
-
-        {page.filters.length > 0 && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 3 }}>
-            {page.filters.map((filter) => (
-              <FilterSelect
-                key={filter.key}
-                label={filter.label}
-                value={selected[filter.key]?.[0] ?? ''}
-                options={[{ value: '', label: filter.label }, ...filter.options]}
-                onChange={(event) => setFilterValue(filter.key, event.target.value)}
-                minWidth={110}
-              />
-            ))}
-          </Box>
-        )}
 
         <Box sx={{ mt: 1.5 }}>
           <SelectedChips filters={chipFilters} selected={selected} onToggle={clearChip} />

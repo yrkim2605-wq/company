@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, ButtonBase, Typography } from '@mui/material'
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
@@ -10,7 +10,6 @@ import { BRANDS, COMPANY_INFO } from '../../constants/siteData'
 import { getIconImage, getSecondaryTipImage } from '../../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../../constants/megaMenu'
 import useShop from '../../hooks/useShop'
-import CategoryThumb from '../common/CategoryThumb'
 
 const LEFT_WIDTH = 250 // 선택된 줄(굵은 글자 + 화살표)에서도 가장 긴 이름이 잘리지 않는 폭
 const LEFT_BG = '#1E1F22'
@@ -58,52 +57,37 @@ const BrandLogos = ({ brandIds, isActive }) => (
 )
 
 // 2차 분류 항목 크기 기준 (모든 항목이 같은 값을 써서 크기·정렬이 통일됨)
-const ITEM_HEIGHT = 60 // 한 칸 높이 (사진 + 위아래 여백). 이름이 2줄이어도 높이가 같음
-const ITEM_THUMB_WIDTH = 96 // 사진 너비 (높이는 비율에 맞춰 약 37px)
+const ITEM_HEIGHT = 44 // 한 칸 높이. 사진은 평소에 안 보이고 커서를 올렸을 때만 떠서 글자만 있어도 됨
 const ITEM_HOVER_BG = '#F3F4F6' // 마우스 오버 연회색
 
 // 1차 분류를 누른 페이지(CategoryGroupPage)와 같은 사진을 쓰는 1차 분류 번호. 거기서는 조(jaw)·고정나사
 // 클로즈업 사진(getIconImage)을 쓰는데, 여기 '전체 카테고리' 메뉴는 기존 저화질 분류 표 사진(item.image)을
 // 써서 서로 달라 보였음 — 2026-12-21 피드백으로 캘리퍼스측정(30)·외측 마이크로미터(40)부터 맞춤
 const TIP_IMAGE_SOURCE_IDS = new Set(['30', '40'])
-const TIP_THUMB_HEIGHT = ITEM_HEIGHT - 16
 
-// CategoryThumb(기존 저화질 분류 표 사진 전용 크롭)과 달리, 이미 제품만 깔끔하게 잘라 둔 조 클로즈업
-// 사진은 크롭 없이 그대로 보여줌. 보조 사진(getSecondaryTipImage)이 있으면 위아래로 나눠 보여줌
-// (CategoryGroupPage의 IconGridCard와 같은 방식)
-const TipThumb = ({ id, fallbackSrc, width = ITEM_THUMB_WIDTH }) => {
-  const mainImage = getIconImage(id) ?? fallbackSrc
-  const secondaryImage = getSecondaryTipImage(id)
-  return (
-    <Box
-      sx={{
-        width,
-        height: TIP_THUMB_HEIGHT,
-        flexShrink: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0.5,
-        bgcolor: '#fff',
-        borderRadius: 0.75,
-        overflow: 'hidden',
-      }}
-    >
-      <Box component="img" src={mainImage} alt="" loading="lazy" sx={{ width: '100%', height: secondaryImage ? '50%' : '100%', objectFit: 'contain' }} />
-      {secondaryImage && <Box component="img" src={secondaryImage} alt="" loading="lazy" sx={{ width: '100%', height: '50%', objectFit: 'contain' }} />}
-    </Box>
-  )
-}
+// 오른쪽 2차 분류 글자(칸)에 커서를 올리면 뜨는 큰 미리보기 사진 크기. 평소에는 칸에 사진을
+// 아예 보여주지 않고, 커서를 올렸을 때만 이 사진으로 보여줌 (2026-12-21 피드백)
+// 조 클로즈업 사진(getIconImage)은 원본이 커서 키워도 또렷하지만, 기존 저화질 분류 표 사진(item.image,
+// 원본이 150×100밖에 안 됨)은 크게 키우면 화질이 깨져서 — 2026-12-21 피드백 — 원본보다 작게 보여줘서
+// 더 또렷하게 함
+const LEVEL2_PREVIEW_SIZE = { width: 130, height: 98 }
+const LEVEL2_PREVIEW_SIZE_SMALL = { width: 90, height: 68 }
+const LEVEL2_PREVIEW_MARGIN = 8 // 패널 가장자리에서 최소 이만큼은 띄워서 잘리지 않게 함
 
-// 오른쪽 2차 분류 1개: 사진 + 이름 (누르면 그 분류 페이지로 이동)
-const Level2Item = ({ item, onSelect, useTipImage }) => (
+// 오른쪽 2차 분류 1개: 이름만 보여주고(사진은 평소에 숨김), 누르면 그 분류 페이지로 이동,
+// 커서를 올리면(또는 키보드로 포커스하면) 큰 사진이 뜸
+const Level2Item = ({ item, onSelect, useTipImage, onPreview, onPreviewEnd }) => (
   <ButtonBase
     onClick={onSelect}
+    onMouseEnter={(event) => onPreview(event, item, useTipImage)}
+    onFocus={(event) => onPreview(event, item, useTipImage)}
+    onMouseLeave={onPreviewEnd}
+    onBlur={onPreviewEnd}
     sx={{
       width: '100%',
       height: ITEM_HEIGHT,
       justifyContent: 'flex-start',
-      gap: 1.5,
-      px: 1,
+      px: 1.5,
       borderRadius: 1.5,
       textAlign: 'left',
       transition: 'background-color .15s',
@@ -115,11 +99,6 @@ const Level2Item = ({ item, onSelect, useTipImage }) => (
       },
     }}
   >
-    {useTipImage ? (
-      <TipThumb id={item.id} fallbackSrc={item.image} width={ITEM_THUMB_WIDTH} />
-    ) : (
-      <CategoryThumb src={item.image} width={ITEM_THUMB_WIDTH} />
-    )}
     <Box
       component="span"
       className="item-name"
@@ -170,6 +149,35 @@ const CategoryMegaMenu = ({ onClose }) => {
   const [activeId, setActiveId] = useState(DEFAULT_ACTIVE_ID)
   const active = MEGA_MENU_CATEGORIES.find((category) => category.id === activeId) ?? MEGA_MENU_CATEGORIES[0]
   const level2List = getLevel2Categories(active.sourceId)
+
+  // 오른쪽 2차 분류 칸에 커서를 올리면 그 글자를 가리지 않도록 바로 위(공간이 없으면 아래)에 스르륵
+  // 페이드인되는 큰 미리보기 사진. 아래/위로 튀어 오르거나 좌우로 미끄러지듯 움직이면 정신없다는
+  // 2026-12-21 피드백으로 위치는 투명도 전환 없이 바로 자리를 잡고(opacity만 전환), 글자 위에
+  // 겹치지도 않게 함. 오른쪽 영역(rightRef) 기준 좌표로 계산해서 패널 바깥으로 잘리지 않게 가둬둠(clamp)
+  const rightRef = useRef(null)
+  const [level2Preview, setLevel2Preview] = useState(null) // { image, secondaryImage, size, top, left }
+
+  const showLevel2Preview = (event, item, useTipImage) => {
+    const image = (useTipImage && getIconImage(item.id)) || item.image
+    if (!image || !rightRef.current) {
+      setLevel2Preview(null)
+      return
+    }
+    const size = useTipImage ? LEVEL2_PREVIEW_SIZE : LEVEL2_PREVIEW_SIZE_SMALL
+    const secondaryImage = useTipImage ? getSecondaryTipImage(item.id) : null
+    const itemRect = event.currentTarget.getBoundingClientRect()
+    const rootRect = rightRef.current.getBoundingClientRect()
+    const halfW = size.width / 2
+    const gap = 8
+    const centerX = itemRect.left - rootRect.left + itemRect.width / 2
+    const left = Math.min(Math.max(centerX, halfW + LEVEL2_PREVIEW_MARGIN), rootRect.width - halfW - LEVEL2_PREVIEW_MARGIN)
+    const itemTop = itemRect.top - rootRect.top
+    const itemBottom = itemRect.bottom - rootRect.top
+    const fitsAbove = itemTop - gap - size.height >= LEVEL2_PREVIEW_MARGIN
+    const top = fitsAbove ? itemTop - gap : itemBottom + gap
+    const origin = fitsAbove ? 'bottom' : 'top'
+    setLevel2Preview({ image, secondaryImage, size, left, top, origin })
+  }
 
   const openLevel2 = (level2Id) => {
     onClose()
@@ -262,7 +270,7 @@ const CategoryMegaMenu = ({ onClose }) => {
       </Box>
 
       {/* 오른쪽: 선택한 분류 내용 */}
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', bgcolor: '#fff' }}>
+      <Box ref={rightRef} sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', bgcolor: '#fff' }}>
         {/* 제목 영역: 경로(홈 > 분류) + 주황 세로 바와 제목 + 아래 연회색 구분선
             흰 바탕에 장식 없이, 주황색은 세로 바에만 씀. 높이는 기존과 같은 76px(위아래 14px + 경로 16px + 간격 8px + 제목 24px)
             왼쪽 여백(28px)은 아래 2차 분류 사진의 왼쪽 끝과 맞춤 */}
@@ -280,10 +288,10 @@ const CategoryMegaMenu = ({ onClose }) => {
             <Typography component="h2" sx={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.2, color: '#222' }}>
               {active.name}
             </Typography>
-            {/* 짧은 설명: 세부 분류 수 (없으면 표시하지 않음) */}
+            {/* 짧은 설명: 세부 분류 수 대신, 1차 분류 페이지(CategoryGroupPage)와 똑같이 '디지매틱+아날로그'로 통일 — 2026-12-21 피드백 */}
             {level2List.length > 0 && (
               <Typography component="span" sx={{ ml: 0.5, fontSize: '0.8125rem', color: 'text.secondary' }}>
-                세부 분류 {level2List.length}개
+                디지매틱+아날로그
               </Typography>
             )}
           </Box>
@@ -315,11 +323,49 @@ const CategoryMegaMenu = ({ onClose }) => {
                   item={item}
                   onSelect={() => openLevel2(item.id)}
                   useTipImage={TIP_IMAGE_SOURCE_IDS.has(active.sourceId)}
+                  onPreview={showLevel2Preview}
+                  onPreviewEnd={() => setLevel2Preview(null)}
                 />
               ))}
             </Box>
           ) : (
             <EmptyState category={active} onSelect={() => select(active)} />
+          )}
+        </Box>
+
+        {/* 2차 분류 칸 글자를 가리지 않도록 바로 위(공간이 없으면 아래)에 스르륵 떴다가,
+            마우스를 떼면 스르륵 사라짐(투명도만 바뀜, 자리는 안 움직임) — 2026-12-21 피드백 */}
+        <Box
+          sx={{
+            position: 'absolute',
+            left: level2Preview?.left ?? 0,
+            top: level2Preview?.top ?? 0,
+            transform: `translate(-50%, ${level2Preview?.origin === 'bottom' ? '-100%' : '0'})`,
+            width: level2Preview?.size.width ?? LEVEL2_PREVIEW_SIZE.width,
+            height: level2Preview?.size.height ?? LEVEL2_PREVIEW_SIZE.height,
+            p: 1,
+            bgcolor: '#fff',
+            borderRadius: 1.5,
+            boxShadow: '0 10px 28px rgba(0,0,0,0.22)',
+            opacity: level2Preview ? 1 : 0,
+            visibility: level2Preview ? 'visible' : 'hidden',
+            pointerEvents: 'none',
+            zIndex: 30,
+            transition: 'opacity .2s ease',
+          }}
+        >
+          {level2Preview && (
+            <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              <Box
+                component="img"
+                src={level2Preview.image}
+                alt=""
+                sx={{ width: '100%', height: level2Preview.secondaryImage ? '50%' : '100%', objectFit: 'contain', borderRadius: 1 }}
+              />
+              {level2Preview.secondaryImage && (
+                <Box component="img" src={level2Preview.secondaryImage} alt="" sx={{ width: '100%', height: '50%', objectFit: 'contain', borderRadius: 1 }} />
+              )}
+            </Box>
           )}
         </Box>
       </Box>

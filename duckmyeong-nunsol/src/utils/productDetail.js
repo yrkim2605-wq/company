@@ -22,16 +22,13 @@ const stripInternalNote = (text) => text.replace(/\s*\(임시\s*등록\)/g, '').
 // 재고 표시 → 관련 상품 표의 '납기' 칸 (재고보유는 즉시납품으로)
 const toDelivery = (stock) => (stock === '재고보유' ? '즉시납품' : stock || '재고문의')
 
-export const toDetailProduct = (page, product) => {
-  const specs = product.allSpecs ?? product.specs ?? []
-  const subCategory = page.subCategories.find((sub) => sub.id === product.subId)
-
-  // 관련 상품: 같은 3차 분류를 먼저 채우고, 그래도 모자라면 같은 2차 분류의 다른 상품으로 보충
-  // (가격이 있는 것만). 2차 분류 전체를 합쳐도 RELATED_LIMIT보다 적으면 있는 만큼만 보여줌
+// 관련 상품: 같은 3차 분류를 먼저 채우고, 그래도 모자라면 같은 2차 분류의 다른 상품으로 보충
+// (가격이 있는 것만). 2차 분류 전체를 합쳐도 RELATED_LIMIT보다 적으면 있는 만큼만 보여줌
+export const getRelatedProducts = (page, product) => {
   const siblings = page.products.filter((other) => other.id !== product.id && other.price !== null)
   const sameSub = product.subId ? siblings.filter((other) => other.subId === product.subId) : []
   const prioritized = sameSub.length > 0 ? [...sameSub, ...siblings.filter((other) => !sameSub.includes(other))] : siblings
-  const related = prioritized.slice(0, RELATED_LIMIT).map((other) => ({
+  return prioritized.slice(0, RELATED_LIMIT).map((other) => ({
     id: other.id,
     code: other.code || '-',
     name: other.name,
@@ -42,6 +39,12 @@ export const toDetailProduct = (page, product) => {
     imageZoom: DEFAULT_IMAGE_ZOOM,
     detailPath: other.detailPath,
   }))
+}
+
+export const toDetailProduct = (page, product) => {
+  const specs = product.allSpecs ?? product.specs ?? []
+  const subCategory = page.subCategories.find((sub) => sub.id === product.subId)
+  const related = getRelatedProducts(page, product)
 
   return {
     id: product.id,

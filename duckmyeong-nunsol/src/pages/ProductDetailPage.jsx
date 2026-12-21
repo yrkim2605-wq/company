@@ -14,6 +14,8 @@ import CatalogViewer from '../components/product/CatalogViewer'
 import ImagePlaceholder from '../components/common/ImagePlaceholder'
 import ProductName from '../components/common/ProductName'
 import { PRODUCT_DETAILS } from '../constants/siteData'
+import { CATEGORY_LIST_PAGES } from '../constants/categoryList'
+import { getRelatedProducts } from '../utils/productDetail'
 import { splitNameSubtitle } from '../utils/productName'
 import useShop from '../hooks/useShop'
 import usePageTitle from '../hooks/usePageTitle'
@@ -228,6 +230,9 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
                   </Button>
                 </Box>
               )}
+              <Typography sx={{ mt: 1, fontSize: '0.75rem', color: '#9CA3AF', textAlign: 'right' }}>
+                배송비는 주문 시 결제됩니다
+              </Typography>
             </Box>
           </Box>
 
@@ -277,9 +282,20 @@ export const ProductDetail = ({ product, onSelectCategory, pathNav }) => {
 }
 
 // 주소(#/product/제품코드)로 상품을 찾아서 보여줌. 없는 코드면 홈으로
+// 293-100-20은 '디지매틱-표준외측'(4010) 분류에도 실제 상품으로 들어있어서, 손으로 적어둔
+// 관련상품(related) 대신 그 분류의 진짜 다른 상품으로 자동 채움 — 다른 상품들과 같은 기준(6개)을
+// 맞추려는 2026-12-21 피드백. PRODUCT_DETAILS에 이 상품 하나만 있어서 다른 코드는 영향 없음
+const withAutoRelated = (product) => {
+  const listPage = CATEGORY_LIST_PAGES['4010']
+  const listProduct = listPage?.products.find((item) => item.code === product.code)
+  if (!listProduct) return product
+  return { ...product, related: getRelatedProducts(listPage, listProduct) }
+}
+
 const ProductDetailPage = ({ onSelectCategory }) => {
   const { productCode } = useParams()
-  const product = PRODUCT_DETAILS[productCode]
+  const rawProduct = PRODUCT_DETAILS[productCode]
+  const product = rawProduct && withAutoRelated(rawProduct)
 
   if (!product) return <Navigate to="/" replace />
 
