@@ -9,6 +9,7 @@ import AddIcon from '@mui/icons-material/Add'
 import { BRANDS, COMPANY_INFO } from '../../constants/siteData'
 import { getIconImage, getSecondaryTipImage } from '../../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../../constants/megaMenu'
+import { buildLevel2Groups } from '../../utils/categoryPage'
 import useShop from '../../hooks/useShop'
 
 const LEFT_WIDTH = 250 // 선택된 줄(굵은 글자 + 화살표)에서도 가장 긴 이름이 잘리지 않는 폭
@@ -121,6 +122,36 @@ const Level2Item = ({ item, onSelect, useTipImage, onPreview, onPreviewEnd }) =>
       {item.name}
     </Box>
   </ButtonBase>
+)
+
+// 나사게이지(b0)처럼 groupLabel이 붙은 분류를 위한 레이아웃: 레퍼런스(경화상사_2차카테고리.png)처럼
+// 소제목 아래 세로 목록을 두고, 여러 그룹을 여러 단에 자연스럽게 흘려보냄 — 2026-12-23 요청
+// (표 느낌의 가로 묶음보다 소제목이 더 또렷하고, 참고 사진이 레퍼런스처럼 간결함)
+const Level2TextGroup = ({ label, items, onSelect }) => (
+  <Box sx={{ breakInside: 'avoid', mb: 2.5 }}>
+    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#222', mb: 0.75 }}>{label}</Typography>
+    {items.map((item) => (
+      <ButtonBase
+        key={item.id}
+        onClick={() => onSelect(item.id)}
+        sx={{
+          display: 'block',
+          width: '100%',
+          justifyContent: 'flex-start',
+          textAlign: 'left',
+          py: 0.5,
+          px: 0.5,
+          borderRadius: 1,
+          fontSize: '0.8125rem',
+          color: 'text.secondary',
+          transition: 'color .15s',
+          '&:hover, &:focus-visible': { color: 'primary.main' },
+        }}
+      >
+        {item.name}
+      </ButtonBase>
+    ))}
+  </Box>
 )
 
 // 세부 분류가 아직 없는 분류에서 오른쪽에 보여주는 안내
@@ -316,19 +347,30 @@ const CategoryMegaMenu = ({ onClose }) => {
           }}
         >
           {level2List.length > 0 ? (
-            // 3열, 열 너비는 똑같이 나누고 가로·세로 간격을 8px로 통일
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, alignItems: 'center' }}>
-              {level2List.map((item) => (
-                <Level2Item
-                  key={item.id}
-                  item={item}
-                  onSelect={() => openLevel2(item.id)}
-                  useTipImage={TIP_IMAGE_SOURCE_IDS.has(active.sourceId)}
-                  onPreview={showLevel2Preview}
-                  onPreviewEnd={() => setLevel2Preview(null)}
-                />
-              ))}
-            </Box>
+            level2List.some((item) => item.groupLabel) ? (
+              // 나사게이지(b0)처럼 쪼개진 분류라 groupLabel이 붙은 항목은, 레퍼런스(경화상사_2차카테고리.png)처럼
+              // 그룹마다 소제목을 두고 그 아래 세로 목록으로 나열, 여러 그룹을 여러 단에 자연스럽게 흘려보냄
+              // (표 느낌의 가로 묶음보다 소제목이 더 또렷하다는 2026-12-23 요청으로 바꿈)
+              <Box sx={{ columnCount: { xs: 1, sm: 2, md: 3 }, columnGap: '32px' }}>
+                {buildLevel2Groups(level2List).map((group, groupIndex) => (
+                  <Level2TextGroup key={group.label ?? groupIndex} label={group.label} items={group.items} onSelect={openLevel2} />
+                ))}
+              </Box>
+            ) : (
+              // 3열, 열 너비는 똑같이 나누고 가로·세로 간격을 8px로 통일
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, alignItems: 'center' }}>
+                {level2List.map((item) => (
+                  <Level2Item
+                    key={item.id}
+                    item={item}
+                    onSelect={() => openLevel2(item.id)}
+                    useTipImage={TIP_IMAGE_SOURCE_IDS.has(active.sourceId)}
+                    onPreview={showLevel2Preview}
+                    onPreviewEnd={() => setLevel2Preview(null)}
+                  />
+                ))}
+              </Box>
+            )
           ) : (
             <EmptyState category={active} onSelect={() => select(active)} />
           )}

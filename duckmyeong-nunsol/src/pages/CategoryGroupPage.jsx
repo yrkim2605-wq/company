@@ -16,6 +16,7 @@ import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu
 import { BRANDS, COMPANY_INFO } from '../constants/siteData'
 import useCategoryGroupProducts from '../hooks/useCategoryGroupProducts'
 import usePageTitle from '../hooks/usePageTitle'
+import { buildLevel2Groups } from '../utils/categoryPage'
 
 const LINE = '1px solid #D1D5DB'
 const THUMB_SIZE = 64 // 2차 분류 카드 왼쪽 아이콘 크기
@@ -211,65 +212,77 @@ const getTitleBadgeText = (sourceId) => (TITLE_BADGE_HIDDEN_SOURCE_IDS.has(sourc
 // 사진 없이 보여줄 1차 분류: 나사게이지(b0)는 2차 카드마다 사진이 그 분류를 잘 대표하지 못해서 뺌 — 사장님 피드백(2026-12-23)
 const LEVEL2_IMAGE_HIDDEN_SOURCE_IDS = new Set(['b0'])
 
+// 시리즈 코드·상품 수 보조 설명을 아예 안 보여줄 1차 분류: 나사게이지(b0, SHS)는 2차 카드에
+// 그 줄 자체를 넣지 말라는 사장님 피드백(2026-12-23) — 다른 1차 분류는 그대로 둠
+const LEVEL2_META_HIDDEN_SOURCE_IDS = new Set(['b0'])
+
 // 2차 분류 카드 1장 (누르면 그 2차 분류 페이지로): 왼쪽 아이콘(팁 사진 있으면 그걸, 없으면 기존 대표 사진)
 // + 오른쪽에 이름과, 그 분류 상품 코드를 알면 시리즈 코드를, 모르면 상품 수를 보조 정보로 보여줌
 // 모든 1차 분류가 같은 모양을 씀 (예전엔 외측마이크로미터만 이 모양이었는데 다른 분류와 통일함)
-const Level2Card = ({ item, onSelect, displayName, codes, showImage = true }) => (
-  <ButtonBase
-    onClick={onSelect}
-    sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      gap: 2,
-      width: '100%',
-      minWidth: 0,
-      minHeight: 84,
-      px: 2,
-      py: 1.5,
-      border: '1px solid #E5E7EB',
-      borderRadius: 2,
-      bgcolor: '#fff',
-      textAlign: 'left',
-      transition: 'border-color .15s, background-color .15s, box-shadow .15s',
-      '& .item-name': { transition: 'color .15s' },
-      '&:hover, &:focus-visible': {
-        borderColor: 'primary.main',
-        bgcolor: '#FFF9F5',
-        boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
-        '& .item-name': { color: 'primary.main' },
-      },
-    }}
-  >
-    {showImage && (
-      <Box
-        component="img"
-        src={getTipImage(item.id) ?? item.image}
-        alt=""
-        sx={{
-          width: THUMB_SIZE,
-          height: THUMB_SIZE,
-          flexShrink: 0,
-          objectFit: 'contain',
-          borderRadius: 1.5,
-          bgcolor: '#fff',
-        }}
-      />
-    )}
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
-        {displayName}
-      </Typography>
-      {codes.length > 0 ? (
-        <SeriesCode codes={codes} sx={{ mt: 0.25 }} />
-      ) : (
-        <Typography sx={{ mt: 0.25, fontSize: '0.75rem', color: 'text.secondary' }}>
-          {item.productCount > 0 ? `상품 ${item.productCount.toLocaleString()}개` : '상품 준비 중'}
-        </Typography>
+// 나사게이지(b0, SHS)는 시리즈 코드도 상품 수도 보여주지 말라는 사장님 피드백(2026-12-23)으로 showMeta=false 전달.
+// 사진도 보조 설명도 없는 칸(나사게이지)은 이름 한 줄만 남아 기존 높이(84)가 과하게 비어 보여서, 그때만
+// 카드를 낮춤 — 미터·관용 데이퍼·관용 평행까지 소제목으로 묶으면서 줄 수가 늘어나 화면 아래쪽(특수·한계
+// 게이지)이 화면 밖으로 밀려난다는 지적(2026-12-23)으로 한 번 더 낮춤(52→44)
+const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, showMeta = true }) => {
+  const compact = !showImage && !showMeta
+  return (
+    <ButtonBase
+      onClick={onSelect}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: compact ? 'center' : 'flex-start',
+        gap: 2,
+        width: '100%',
+        minWidth: 0,
+        minHeight: compact ? 44 : 84,
+        px: 2,
+        py: compact ? 0.75 : 1.5,
+        border: '1px solid #E5E7EB',
+        borderRadius: 2,
+        bgcolor: '#fff',
+        textAlign: compact ? 'center' : 'left',
+        transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+        '& .item-name': { transition: 'color .15s' },
+        '&:hover, &:focus-visible': {
+          borderColor: 'primary.main',
+          bgcolor: '#FFF9F5',
+          boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
+          '& .item-name': { color: 'primary.main' },
+        },
+      }}
+    >
+      {showImage && (
+        <Box
+          component="img"
+          src={getTipImage(item.id) ?? item.image}
+          alt=""
+          sx={{
+            width: THUMB_SIZE,
+            height: THUMB_SIZE,
+            flexShrink: 0,
+            objectFit: 'contain',
+            borderRadius: 1.5,
+            bgcolor: '#fff',
+          }}
+        />
       )}
-    </Box>
-  </ButtonBase>
-)
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+          {displayName}
+        </Typography>
+        {showMeta &&
+          (codes.length > 0 ? (
+            <SeriesCode codes={codes} sx={{ mt: 0.25 }} />
+          ) : (
+            <Typography sx={{ mt: 0.25, fontSize: '0.75rem', color: 'text.secondary' }}>
+              {item.productCount > 0 ? `상품 ${item.productCount.toLocaleString()}개` : '상품 준비 중'}
+            </Typography>
+          ))}
+      </Box>
+    </ButtonBase>
+  )
+}
 
 // 2차 분류별 시리즈 코드. 외측 마이크로미터(40)는 시안 '시안 1 사본 130.jpg'에 적힌 값을 그대로 옮김.
 // 나머지(10·20·30·50·60·70·90)는 기존 사이트(mitutoyosquare.com)의 2차 분류 페이지를 직접 열어, 3차 분류
@@ -445,6 +458,59 @@ const IconGridCard = ({ item, onSelect, displayName, codes }) => {
   </ButtonBase>
   )
 }
+
+// 2차 분류 카드 그리드의 공통 칸 수 (소제목으로 묶이지 않는 1차 분류가 쓰는 기존 그리드)
+const LEVEL2_GRID_COLUMNS = { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(5, 1fr)' }
+
+// 소제목을 카드들 틈에 끼워 넣으니 눈에 안 띈다는 지적(2026-12-23) 이후, 사장님이 참고 이미지(SHS 2차
+// 카테고리 예시.png)로 원하는 배치를 보여줌: 표 형태로 각 그룹이 한 행을 이루고, 왼쪽에 소제목 칸을
+// 따로 두고, 오른쪽에 그 그룹의 카드들을 한 줄로 나열. 전체를 테두리 상자로 감싸고 행 사이는 구분선으로
+// 나눔 — 참고 이미지의 주황 막대는 빼고, 배경도 회색 톤이 더 자연스럽다는 피드백(2026-12-23)으로 바꿈
+const Level2GroupRow = ({ label, items, renderCard, isFirst, columns }) => (
+  <Box
+    sx={{
+      display: 'flex',
+      flexDirection: { xs: 'column', sm: 'row' },
+      alignItems: { xs: 'stretch', sm: 'center' },
+      gap: { xs: 1, sm: 2 },
+      p: { xs: 1.5, md: 2 },
+      borderTop: isFirst ? 'none' : '1px solid #EEF0F2',
+    }}
+  >
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        flexShrink: 0,
+        width: { xs: 'auto', sm: 160, md: 180 },
+        px: 2,
+        py: 1.5,
+        borderRadius: 2,
+        bgcolor: '#F5F6F7',
+      }}
+    >
+      <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: 'text.primary', lineHeight: 1.4, wordBreak: 'keep-all' }}>
+        {label}
+      </Typography>
+    </Box>
+    {/* 카드 칸을 행마다 남은 폭에 맞춰 늘리면 그룹(행)마다 카드 개수가 달라 크기가 들쭉날쭉해 보여서
+        (2026-12-23 피드백) 고정 너비를 썼었는데, 이번엔 그룹 중 카드가 가장 많은 행(관용 평행 나사,
+        5개)을 기준으로 칸 수를 맞춰 그리드로 바꿈 — 카드가 가장 많은 행은 5칸이 정확히 꽉 차고, 다른
+        행은 같은 칸 크기를 그대로 쓰되 남는 칸은 비워 둠(늘리지 않음) — 2026-12-23 피드백 */}
+    <Box
+      sx={{
+        flex: 1,
+        display: 'grid',
+        gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: `repeat(${Math.min(3, columns)}, 1fr)`, md: `repeat(${columns}, 1fr)` },
+        gap: { xs: 1, md: 1.5 },
+      }}
+    >
+      {items.map((item) => (
+        <Box key={item.id}>{renderCard(item)}</Box>
+      ))}
+    </Box>
+  </Box>
+)
 
 // 이 1차 분류에 속한 2차 분류 전체의 상품을 한 번에 보여주는 '전체 상품' 영역 (2차 분류 목록 아래)
 const GroupProductSection = ({ status, allProducts }) => {
@@ -680,7 +746,8 @@ const CategoryGroupPage = ({ onHome }) => {
         </Box>
 
         {/* 제목: 주황 세로 바 + 1차 분류 이름 + 보조 설명(TITLE_BADGE_TEXT) */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: { xs: 2.5, md: 3 }, pb: 2, mb: 3, borderBottom: '1px solid #EEF0F2' }}>
+        {/* 나사게이지(b0)는 소제목이 많아져 전체 세로 길이가 길어져서, 위쪽 여백을 줄여 그만큼 끌어올림 — 2026-12-23 피드백 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: sourceId === 'b0' ? { xs: 1.5, md: 2 } : { xs: 2.5, md: 3 }, pb: sourceId === 'b0' ? 1.5 : 2, mb: sourceId === 'b0' ? 2 : 3, borderBottom: '1px solid #EEF0F2' }}>
           <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
           <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
             {level1.name}
@@ -691,18 +758,11 @@ const CategoryGroupPage = ({ onHome }) => {
         </Box>
 
         {level2List.length > 0 ? (
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', lg: 'repeat(5, 1fr)' },
-              gap: { xs: 1.5, md: 2 },
-            }}
-          >
-            {level2List.map((item) => {
+          (() => {
+            const renderCard = (item) => {
               const Card = ICON_SOURCE_IDS.has(sourceId) ? IconGridCard : Level2Card
               return (
                 <Card
-                  key={item.id}
                   item={item}
                   onSelect={() => navigate(`/category/${item.id}`)}
                   displayName={
@@ -710,10 +770,40 @@ const CategoryGroupPage = ({ onHome }) => {
                   }
                   codes={codesByItem[item.id] ?? []}
                   showImage={!LEVEL2_IMAGE_HIDDEN_SOURCE_IDS.has(sourceId)}
+                  showMeta={!LEVEL2_META_HIDDEN_SOURCE_IDS.has(sourceId)}
                 />
               )
-            })}
-          </Box>
+            }
+
+            // 나사게이지(SHS)처럼 2차 분류가 소제목(groupLabel)으로 묶이는 1차 분류는 참고 이미지(SHS 2차
+            // 카테고리 예시.png)의 표 배치로, 나머지는 기존 5열 그리드로 보여줌
+            if (level2List.some((item) => item.groupLabel)) {
+              const groups = buildLevel2Groups(level2List)
+              const columns = Math.max(...groups.map((group) => group.items.length))
+              return (
+                <Box sx={{ border: '1px solid #E5E7EB', borderRadius: 3 }}>
+                  {groups.map((group, index) => (
+                    <Level2GroupRow
+                      key={group.label ?? index}
+                      label={group.label}
+                      items={group.items}
+                      renderCard={renderCard}
+                      isFirst={index === 0}
+                      columns={columns}
+                    />
+                  ))}
+                </Box>
+              )
+            }
+
+            return (
+              <Box sx={{ display: 'grid', gridTemplateColumns: LEVEL2_GRID_COLUMNS, gap: { xs: 1.5, md: 2 } }}>
+                {level2List.map((item) => (
+                  <Box key={item.id}>{renderCard(item)}</Box>
+                ))}
+              </Box>
+            )
+          })()
         ) : (
           <Box sx={{ py: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, color: 'text.secondary', border: '1px solid #E5E7EB', borderRadius: 2 }}>
             <Inventory2OutlinedIcon sx={{ color: 'primary.main' }} />

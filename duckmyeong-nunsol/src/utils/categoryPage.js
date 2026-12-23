@@ -18,6 +18,22 @@ const normalizeBadges = (badges) => [...new Set(badges.filter((badge) => badge !
 
 const uniqueOptions = (values) => [...new Set(values.filter(Boolean))]
 
+// 2차 분류 목록을 groupLabel 기준으로 묶음: 쪼개진 분류(megaMenu.js의 groupLabel)가 원래 한 분류였다는 걸
+// 알아볼 수 있게, 같은 groupLabel끼리 한 그룹으로 모음 (CategoryGroupPage의 표 레이아웃과 CategoryMegaMenu의
+// '전체 카테고리' 드롭다운이 같은 로직을 씀 — 2026-12-23)
+export const buildLevel2Groups = (items) => {
+  const groups = []
+  items.forEach((item) => {
+    const last = groups[groups.length - 1]
+    if (last && last.label === item.groupLabel) {
+      last.items.push(item)
+    } else {
+      groups.push({ label: item.groupLabel, items: [item] })
+    }
+  })
+  return groups
+}
+
 // 측정범위(규격 '0-25mm' 등)로 필터 묶음을 정함. '1.4x0.3'처럼 범위 모양이 아니면(나사/한계 게이지
 // 등) null — 그런 분류에는 측정범위 필터를 안 보여줌
 const RANGE_PATTERN = /^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mm$/i
@@ -68,7 +84,7 @@ export const deriveGenericFilterFields = (product) => {
 
 // 제조사·재고 + (있으면) 측정범위·분해능/급수·정도·방수기능·데이터출력까지 상품 데이터를 보고 필터를 계산
 // (자동 수집 데이터 페이지, 또는 그런 페이지끼리 합친 뒤에 씀. products는 deriveGenericFilterFields를 거친 상태여야 함)
-const buildGenericFilters = (products) => {
+export const buildGenericFilters = (products) => {
   const brands = uniqueOptions(products.map((product) => product.brand))
   const stocks = uniqueOptions(products.map((product) => product.stock))
   const filters = [
@@ -204,6 +220,25 @@ export const mergeCategoryPages = (base, extras) => {
     ...base,
     subCategories: [...base.subCategories, ...extras.flatMap((page) => page.subCategories)],
     filters: hasMicrometerFilters ? base.filters : buildGenericFilters(products),
+    products,
+  }
+}
+
+// 2차 분류 1개를 여러 가상 분류로 쪼갬 (megaMenu.js의 LEVEL2_SPLIT_INTO, mergeCategoryPages의 반대):
+// splitItem.subIds에 속하는 3차 분류·상품만 남기고, 3차 분류 이름 앞의 중복 접두사(stripPrefixes)를 떼어 냄.
+// base.products는 이미 normalizeCategoryPage를 거쳐 필터용 필드가 있어서 buildGenericFilters를 바로 다시 돌릴 수 있음
+export const splitCategoryPage = (base, splitItem) => {
+  const { id, name, subIds, stripPrefixes = [] } = splitItem
+  const stripName = (subName) => stripPrefixes.reduce((acc, prefix) => (acc.startsWith(prefix) ? acc.slice(prefix.length) : acc), subName)
+  const products = base.products
+    .filter((product) => subIds.includes(product.subId))
+    .map((product) => ({ ...product, detailPath: `/category/${id}/${product.id}` }))
+  return {
+    ...base,
+    id,
+    title: name,
+    subCategories: base.subCategories.filter((sub) => subIds.includes(sub.id)).map((sub) => ({ ...sub, name: stripName(sub.name) })),
+    filters: buildGenericFilters(products),
     products,
   }
 }

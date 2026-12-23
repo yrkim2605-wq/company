@@ -93,22 +93,44 @@ const Breadcrumb = ({ page, subId, onHome, onSelectSub }) => {
 // 코드를 모아 보조 정보로 보여줌 — 2026-12-21 피드백). 상품에 subId가 없는 자동 수집 데이터는 빈 배열.
 // 코드 전체(예: 253-533) 대신 앞자리 시리즈 번호(253)만 모아서 중복을 뺌 — 같은 시리즈 번호를 여러 번
 // 반복해서 보여주지 않으려는 2026-12-21 피드백
-const useCodesBySubId = (products) =>
-  useMemo(
-    () =>
-      products.reduce((acc, product) => {
-        if (!product.subId) return acc
-        const series = product.code.split('-')[0]
-        acc[product.subId] = acc[product.subId] || []
-        if (!acc[product.subId].includes(series)) acc[product.subId].push(series)
-        return acc
-      }, {}),
-    [products],
-  )
+//
+// 나사게이지(SHS, parentId='b0')만: UNC 분류에 들어가면 이미 'UNC'인 걸 아는데 코드가 또
+// 'UNC#2, UNC#3'으로 'UNC'를 반복해서 중복으로 보인다는 피드백(2026-12-23) — 앞의 영문(나사 규격) 글자를
+// 떼고 '2, 3'처럼 숫자(분수 포함)만 남김. 같은 방식으로 확인해보니 헬리코일(b070)은 모든 상품 코드가
+// 'HC-'로 시작해 시리즈 앞자리가 전부 'HC'로만 찍혀 소분류끼리 구분도 안 되는 문제가 있어서, 앞자리가
+// 분류 전체에서 똑같이 반복되는 공통 접두사일 땐 그다음 조각(M2, UNC#2 등)을 시리즈로 삼도록 같이 고침.
+// 다른 1차 분류(측정장비 등)는 코드 앞자리가 서로 다른 모델을 구분하는 의미 있는 글자라 그대로 둠.
+const useCodesBySubId = (products, { stripFamilyPrefix = false } = {}) =>
+  useMemo(() => {
+    const grouped = products.reduce((acc, product) => {
+      if (!product.subId) return acc
+      acc[product.subId] = acc[product.subId] || []
+      acc[product.subId].push(product.code)
+      return acc
+    }, {})
+
+    return Object.fromEntries(
+      Object.entries(grouped).map(([subId, codes]) => {
+        const segmentsList = codes.map((code) => code.split('-'))
+        // 코드 전체에서 맨 앞 조각(예: 'HC')이 전부 똑같고 뒤에 조각이 더 있으면, 그건 사이즈를
+        // 구분하지 못하는 공통 접두사이므로 그다음 조각을 시리즈로 씀
+        const firstSegments = new Set(segmentsList.map((segments) => segments[0]))
+        const useSecondSegment = firstSegments.size === 1 && segmentsList.every((segments) => segments.length > 2)
+
+        const series = []
+        segmentsList.forEach((segments) => {
+          let value = useSecondSegment ? segments[1] : segments[0]
+          if (stripFamilyPrefix) value = value.replace(/^[^0-9]+/, '') || value
+          if (!series.includes(value)) series.push(value)
+        })
+        return [subId, series]
+      }),
+    )
+  }, [products, stripFamilyPrefix])
 
 // 제목 아래: 세부(3차) 분류 버튼들 (누르면 그 분류 상품만, 다시 누르면 전체)
 const SubCategoryArea = ({ page, subId, onSelectSub }) => {
-  const codesBySubId = useCodesBySubId(page.products)
+  const codesBySubId = useCodesBySubId(page.products, { stripFamilyPrefix: page.parentId === 'b0' })
 
   return (
     <Box>
@@ -151,7 +173,11 @@ const SubCategoryArea = ({ page, subId, onSelectSub }) => {
                 <Box component="span" className="sub-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all', flexShrink: 0, transition: 'color .15s' }}>
                   {sub.name}
                 </Box>
-                <SeriesCode codes={codes} sx={{ flex: 1, minWidth: 0, textAlign: 'right' }} />
+                <SeriesCode
+                  codes={codes}
+                  maxItems={page.parentId === 'b0' ? 4 : 3}
+                  sx={{ flex: 1, minWidth: 0, textAlign: 'right' }}
+                />
               </ButtonBase>
             )
           })}

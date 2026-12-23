@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CATEGORY_LIST_PAGES } from '../constants/categoryList'
-import { LEVEL2_MERGE_SOURCES, LEVEL2_RENAME, findLevel2, stripRedundantSubName } from '../constants/megaMenu'
-import { mergeCategoryPages, normalizeCategoryPage } from '../utils/categoryPage'
+import { LEVEL2_MERGE_SOURCES, LEVEL2_RENAME, LEVEL2_SPLIT_FROM, findLevel2, stripRedundantSubName } from '../constants/megaMenu'
+import { mergeCategoryPages, normalizeCategoryPage, splitCategoryPage } from '../utils/categoryPage'
 
 // 기존 쇼핑몰 2차 분류 이름 대신, 디자인 피드백으로 바뀐 이름(megaMenu.js의 LEVEL2_RENAME)을 보여줌.
 // 3차 분류(세부 분류) 이름에도 이 2차 분류 이름과 겹치는 글자가 있으면 함께 빼줌
@@ -19,7 +19,10 @@ const NO_MERGE_SOURCES = []
 
 // id 하나의 분류 페이지 데이터를 가져옴 (직접 손본 페이지가 있으면 그대로, 없으면 자동 수집 데이터 파일을 fetch)
 // base가 './'라서 index.html 기준 상대 경로로 불러옴 (GitHub Pages 하위 경로에서도 동작)
+// 쪼개진 가상 분류(megaMenu.js의 LEVEL2_SPLIT_FROM)면 원래 분류를 fetch한 뒤 그 칸만 잘라냄
 const fetchPage = (id) => {
+  const splitInfo = LEVEL2_SPLIT_FROM[id]
+  if (splitInfo) return fetchPage(splitInfo.sourceId).then((basePage) => splitCategoryPage(basePage, splitInfo))
   const staticPage = CATEGORY_LIST_PAGES[id]
   if (staticPage) return Promise.resolve(staticPage)
   return fetch(`${import.meta.env.BASE_URL}data/categories/${id}.json`)

@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AppBar,
   Autocomplete,
   Badge,
   Box,
   Button,
+  ButtonBase,
   Container,
   IconButton,
   InputBase,
@@ -20,7 +21,7 @@ import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import { Link as RouterLink } from 'react-router-dom'
 import logo from '../../assets/logo.png'
-import { NAV_MENUS, NAV_RIGHT_MENUS } from '../../constants/siteData'
+import { NAV_MENUS, NAV_RIGHT_MENUS, SEARCH_POPULAR_KEYWORDS, SEARCH_RECOMMENDED_KEYWORDS } from '../../constants/siteData'
 import useNavAction from '../../hooks/useNavAction'
 import MobileMenu from './MobileMenu'
 import NavDropdown from './NavDropdown'
@@ -46,10 +47,96 @@ const STACKED_BUTTON_SX = {
   '& .MuiButton-startIcon': { m: 0, height: 24, alignItems: 'center' },
 }
 
+// 추천·인기 검색어 패널: 검색창이 비어 있을 때 포커스하면 뜸 (레퍼런스: 검색창_래퍼런스.png)
+// 글자를 입력하면 바로 아래 Autocomplete 쪽 상품 제안으로 넘어가므로 이 패널은 닫음
+const SearchSuggestPanel = ({ onSelect }) => (
+  <Box
+    onMouseDown={(event) => event.preventDefault()}
+    sx={{
+      position: 'absolute',
+      top: '100%',
+      left: 0,
+      right: 0,
+      mt: 0.5,
+      p: 2.5,
+      bgcolor: '#fff',
+      border: '1px solid #E5E7EB',
+      borderRadius: 2,
+      boxShadow: '0 12px 32px rgba(17,24,39,0.12)',
+      zIndex: 20,
+    }}
+  >
+    <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700, color: 'text.secondary', mb: 1.25 }}>추천 검색어</Typography>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
+      {SEARCH_RECOMMENDED_KEYWORDS.map((word) => (
+        <ButtonBase
+          key={word}
+          onClick={() => onSelect(word)}
+          sx={{
+            px: 1.75,
+            py: 0.625,
+            border: '1px solid #E5E7EB',
+            borderRadius: 999,
+            fontSize: '0.8125rem',
+            fontWeight: 500,
+            transition: 'border-color .15s, background-color .15s, color .15s',
+            '&:hover': { borderColor: 'primary.main', color: 'primary.main', bgcolor: '#FFF9F5' },
+          }}
+        >
+          {word}
+        </ButtonBase>
+      ))}
+    </Box>
+
+    <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700, color: 'text.secondary', mb: 1.25 }}>인기 검색어</Typography>
+    {/* 레퍼런스(검색창_래퍼런스.png)의 실시간 검색어처럼 왼쪽 칸에 1~5위, 오른쪽 칸에 6~10위가 순서대로 내려가야 하는데
+        grid-auto-flow 기본값(row)로는 1,2 / 3,4 / 5,6 처럼 번갈아 배치돼 세로로 보면 순서가 안 맞았음(2026-12-23 지적) —
+        auto-flow를 column으로 바꿔 왼쪽 칸부터 채우게 함 */}
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, 1fr)',
+        gridTemplateRows: `repeat(${Math.ceil(SEARCH_POPULAR_KEYWORDS.length / 2)}, auto)`,
+        gridAutoFlow: 'column',
+        columnGap: 3,
+      }}>
+      {SEARCH_POPULAR_KEYWORDS.map((word, index) => (
+        <ButtonBase
+          key={word}
+          onClick={() => onSelect(word)}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            py: 0.75,
+            justifyContent: 'flex-start',
+            borderRadius: 1,
+            '& .kw-text': { transition: 'color .15s' },
+            '&:hover': { bgcolor: '#F5F6F7', '& .kw-text': { color: 'primary.main' } },
+          }}
+        >
+          <Typography sx={{ width: 18, flexShrink: 0, fontSize: '0.8125rem', fontWeight: 700, color: index < 3 ? 'primary.main' : 'text.secondary' }}>
+            {index + 1}
+          </Typography>
+          <Typography className="kw-text" noWrap sx={{ fontSize: '0.875rem' }}>
+            {word}
+          </Typography>
+        </ButtonBase>
+      ))}
+    </Box>
+  </Box>
+)
+
+// 입력칸 안에서 돌아가며 보여줄 인기 검색어: 1~5위만 (2026-12-23 요청)
+const SEARCH_TICKER_KEYWORDS = SEARCH_POPULAR_KEYWORDS.slice(0, 5)
+
 const SearchBox = ({ query, onSearch, sx }) => {
   const [input, setInput] = useState(query)
   const [prevQuery, setPrevQuery] = useState(query)
   const [formElement, setFormElement] = useState(null)
+  const [isSuggestOpen, setIsSuggestOpen] = useState(false)
+  const [tickerIndex, setTickerIndex] = useState(0)
+  const containerRef = useRef(null)
 
   // 바깥(필터 해제 등)에서 검색어가 바뀌면 입력칸도 맞춤
   if (query !== prevQuery) {
@@ -57,9 +144,28 @@ const SearchBox = ({ query, onSearch, sx }) => {
     setInput(query)
   }
 
+  // 입력칸이 빈 동안 1위→2위→…→5위→다시 1위 순서로 자동으로 바뀜
+  useEffect(() => {
+    const id = setInterval(() => {
+      setTickerIndex((prev) => (prev + 1) % SEARCH_TICKER_KEYWORDS.length)
+    }, 2500)
+    return () => clearInterval(id)
+  }, [])
+
+  // 검색창 바깥을 누르면 추천·인기 검색어 패널 닫기
+  useEffect(() => {
+    if (!isSuggestOpen) return undefined
+    const handleOutsideClick = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) setIsSuggestOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [isSuggestOpen])
+
   const handleSubmit = (event) => {
     event.preventDefault()
     onSearch(input)
+    setIsSuggestOpen(false)
   }
 
   const handleSelect = (event, value) => {
@@ -67,73 +173,124 @@ const SearchBox = ({ query, onSearch, sx }) => {
     if (value && typeof value === 'object') onSearch(value.name)
   }
 
+  const handleSelectKeyword = (word) => {
+    setInput(word)
+    onSearch(word)
+    setIsSuggestOpen(false)
+  }
+
   return (
-    <Box
-      component="form"
-      role="search"
-      ref={setFormElement}
-      onSubmit={handleSubmit}
-      sx={{
-        display: 'flex',
-        flex: 1,
-        border: '1px solid',
-        borderColor: 'primary.main',
-        borderRadius: 1,
-        ...sx,
-      }}
-    >
-      <Autocomplete
-        freeSolo
-        fullWidth
-        options={getSuggestions(input)}
-        getOptionLabel={(option) => (typeof option === 'string' ? option : option.name)}
-        filterOptions={(options) => options}
-        inputValue={input}
-        onInputChange={(event, value) => setInput(value)}
-        onChange={handleSelect}
-        // 목록 폭을 검색창 전체 폭에 맞춤 (기본값은 입력칸 폭이라 좁아서 상품명이 잘림)
-        slotProps={{
-          popper: { style: { width: formElement?.clientWidth }, placement: 'bottom-start' },
-          paper: { sx: { mt: 0.5, boxShadow: 4 } },
-        }}
-        renderOption={(props, option) => {
-          const { key, ...optionProps } = props
-          return (
-            <Box component="li" key={key} {...optionProps} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <Box component="img" src={option.image} alt="" sx={{ width: 36, height: 36, objectFit: 'contain' }} />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" noWrap>
-                  {option.name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {getCategoryName(option.category)}
-                </Typography>
-              </Box>
-            </Box>
-          )
-        }}
-        renderInput={(params) => (
-          <InputBase
-            ref={params.slotProps.input.ref}
-            inputProps={{ ...params.slotProps.htmlInput, 'aria-label': '상품 검색' }}
-            placeholder="제품명, 모델명, 규격을 검색해 보세요."
-            sx={{ flex: 1, px: 2, fontSize: '0.875rem', height: '100%' }}
-          />
-        )}
-      />
-      <IconButton
-        type="submit"
-        aria-label="검색"
+    <Box ref={containerRef} sx={{ position: 'relative', flex: 1, ...sx }}>
+      <Box
+        component="form"
+        role="search"
+        ref={setFormElement}
+        onSubmit={handleSubmit}
         sx={{
-          bgcolor: 'primary.main',
-          color: '#fff',
-          borderRadius: 0,
-          px: 1.5,
-          '&:hover': { bgcolor: 'primary.dark' },
+          display: 'flex',
+          border: '1px solid',
+          borderColor: 'primary.main',
+          borderRadius: 1,
+          // 돋보기 버튼은 직각이라 둥근 테두리 모서리 밖으로 튀어나와 보였음(2026-12-23 지적) — 넘치는 부분을 잘라냄
+          overflow: 'hidden',
         }}
       >
-        <SearchIcon />
-      </IconButton>
+        <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
+        <Autocomplete
+          freeSolo
+          fullWidth
+          options={getSuggestions(input)}
+          getOptionLabel={(option) => (typeof option === 'string' ? option : option.name)}
+          filterOptions={(options) => options}
+          inputValue={input}
+          onInputChange={(event, value) => setInput(value)}
+          onChange={handleSelect}
+          // 목록 폭을 검색창 전체 폭에 맞춤 (기본값은 입력칸 폭이라 좁아서 상품명이 잘림)
+          slotProps={{
+            popper: { style: { width: formElement?.clientWidth }, placement: 'bottom-start' },
+            paper: { sx: { mt: 0.5, boxShadow: 4 } },
+          }}
+          renderOption={(props, option) => {
+            const { key, ...optionProps } = props
+            return (
+              <Box component="li" key={key} {...optionProps} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <Box component="img" src={option.image} alt="" sx={{ width: 36, height: 36, objectFit: 'contain' }} />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" noWrap>
+                    {option.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {getCategoryName(option.category)}
+                  </Typography>
+                </Box>
+              </Box>
+            )
+          }}
+          renderInput={(params) => (
+            <InputBase
+              ref={params.slotProps.input.ref}
+              inputProps={{ ...params.slotProps.htmlInput, 'aria-label': '상품 검색' }}
+              onFocus={() => setIsSuggestOpen(true)}
+              // 입력칸 포커스 때 브라우저 기본 검은 테두리(outline)가 돋보기 버튼 옆에 따로 생겨서(2026-12-23 확인) 꺼둠 —
+              // 이미 바깥에 주황 테두리(border)가 있어서 없어도 포커스 여부를 알아보는 데 문제없음
+              sx={{ flex: 1, px: 2, fontSize: '0.875rem', height: '100%', '& input': { outline: 'none' } }}
+            />
+          )}
+        />
+
+        {/* 입력칸이 비어 있을 때, 기존 고정 안내 문구 대신 인기 검색어 1~5위를 순서대로 돌려가며 보여줌(2026-12-23 요청).
+            네이티브 placeholder는 글자를 바꿔 끼워도 애니메이션을 줄 수 없어서, 입력칸 위에 포인터 이벤트 없는
+            오버레이로 직접 그리고, 글자가 있거나 포커스해서 입력 중일 때는 실제 입력 글자가 보이게 가림 */}
+        {!input.trim() && (
+          <Box
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              pl: 2,
+              overflow: 'hidden',
+              pointerEvents: 'none',
+            }}
+          >
+            <Typography
+              key={tickerIndex}
+              noWrap
+              sx={{
+                fontSize: '0.875rem',
+                color: 'text.secondary',
+                '@keyframes searchTickerIn': {
+                  from: { opacity: 0, transform: 'translateY(8px)' },
+                  to: { opacity: 1, transform: 'translateY(0)' },
+                },
+                animation: 'searchTickerIn .35s ease',
+              }}
+            >
+              <Box component="span" sx={{ color: 'primary.main', fontWeight: 700, mr: 0.5 }}>
+                {tickerIndex + 1}위
+              </Box>
+              {SEARCH_TICKER_KEYWORDS[tickerIndex]}
+            </Typography>
+          </Box>
+        )}
+        </Box>
+
+        <IconButton
+          type="submit"
+          aria-label="검색"
+          sx={{
+            bgcolor: 'primary.main',
+            color: '#fff',
+            borderRadius: 0,
+            px: 1.5,
+            '&:hover': { bgcolor: 'primary.dark' },
+          }}
+        >
+          <SearchIcon />
+        </IconButton>
+      </Box>
+
+      {isSuggestOpen && !input.trim() && <SearchSuggestPanel onSelect={handleSelectKeyword} />}
     </Box>
   )
 }

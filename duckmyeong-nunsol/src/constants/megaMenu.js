@@ -95,9 +95,8 @@ export const LEVEL2_RENAME = {
   '50a0': '부속품',
   // SHS 나사/한계 게이지(b0) 2차 분류 이름에는 1차 분류 이름과 겹치는 '나사게이지' 글자가 들어있어 뺌
   // (유니파이 ANSI/MIL·한계 게이지는 '나사게이지'라는 글자가 없어 그대로 둠) — 2026-12-23 피드백
-  'b010': '미터',
-  'b020': '관용 데이퍼',
-  'b030': '관용 평행',
+  // (미터(b010)·관용 데이퍼(b020)·관용 평행(b030)은 M/M(ISO)·PT/NPT/... 등으로 쪼개져서
+  // 이 이름을 안 씀 — LEVEL2_SPLIT_INTO 참고)
   'b070': '헬리코일',
   'b080': '좌',
   'b090': '휘트워드',
@@ -179,20 +178,92 @@ export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((ac
   return acc
 }, {})
 
-// 1차 분류 번호 → 그 아래 2차 분류 목록 [{ id, name, image, productCount }] (합쳐지는 분류는 빠지고, 합쳐질 곳의 상품 수에 더해짐)
+// 쪼개지는 분류(key) → 그 자리에 대신 보여줄 가상 2차 분류 여러 개. 목록에서는 key가 사라지고
+// 여기 적은 칸들로 나뉘어 보임 (merge의 반대) — SHS 나사게이지(b0)의 '유니파이 나사-ANSI규격'(b040)은
+// 그 안에 UNC·UNF·UNEF·UN·UNS 다섯 가지 피치 체계가 3차 분류로 섞여 있는데, 3차가 아니라 2차에서
+// 먼저 골라야 한다는 사장님 피드백(2026-12-23)으로 쪼갬. UNS(7개)는 표준 피치표 대신 특수 피치를
+// 쓴다는 점에서 UN과 같은 성격이고 개수도 적어 따로 칸을 안 만들고 UN에 합침.
+// 관용 데이퍼(b020)·관용 평행(b030)도 3차가 PT/NPT/...·PF/G/...처럼 서로 다른 이름의 규격이라
+// 같은 방식으로 쪼갬(2026-12-23 피드백, 유니파이와 같은 패턴). 미터 나사게이지(b010)는 3차가 전부
+// 'M' 하나뿐이라 처음엔 그대로 뒀는데, 2차에 'M' 카드 하나만 외따로 있으면 그 줄 나머지 칸이 비어
+// 보인다는 지적(2026-12-23)으로, 그나마 기준이 뚜렷한 규격 차이(ISO규격 표시 유무)로 2칸만 나눔
+// subIds: 실제 상품 데이터(xxxx.json)의 3차 분류 번호 중 그 칸에 속하는 것들. productCount는
+// 2026-12-23에 그 상품을 subId별로 세어서 더한 값(각 분류의 합이 원래 분류 전체 상품 수와 같음:
+// b040 38+39+23+74=174, b020 22+22+3+3=50, b030 25+8+2+1+1=37, b010 261+46=307)
+// stripPrefixes: 3차 분류 이름 맨 앞의 'UNC나사-'류 접두사(이미 2차 이름으로 나타나서 중복) 제거용
+// groupLabel: 쪼개진 칸들이 원래 한 분류였다는 걸 2차 목록에서 알아볼 수 있게, 묶어서 보여줄 소제목
+// (CategoryGroupPage의 buildLevel2Cells가 이 값이 같은 연속된 칸들 앞에 소제목 한 줄을 끼워 넣음) — 2026-12-23 피드백
+export const LEVEL2_SPLIT_INTO = {
+  b010: [
+    { id: 'b010-m', name: 'M', productCount: 261, subIds: ['b01010', 'b01020', 'b01030', 'b01040', 'b01070', 'b01080'], stripPrefixes: ['M 2급-', 'M나사-'], groupLabel: '미터' },
+    { id: 'b010-m-iso', name: 'M(ISO)', productCount: 46, subIds: ['b01050', 'b01060'], stripPrefixes: ['M 2급-'], groupLabel: '미터' },
+  ],
+  b040: [
+    { id: 'b040-unc', name: 'UNC', productCount: 38, subIds: ['b04010', 'b04020', 'b040b0'], stripPrefixes: ['UNC나사-', 'UNC-'], groupLabel: '유니파이' },
+    { id: 'b040-unf', name: 'UNF', productCount: 39, subIds: ['b04030', 'b04040'], stripPrefixes: ['UNF나사-'], groupLabel: '유니파이' },
+    { id: 'b040-unef', name: 'UNEF', productCount: 23, subIds: ['b04050', 'b04060', 'b040c0'], stripPrefixes: ['UNEF나사-', 'UNEF-'], groupLabel: '유니파이' },
+    // 'UN나사-'만 지워서, UNS로 시작하는 이름('UNS나사-...')은 그대로 남겨 두 종류가 섞여 있음을 구분함
+    { id: 'b040-un', name: 'UN', productCount: 74, subIds: ['b04070', 'b04080', 'b04090', 'b040a0', 'b040d0'], stripPrefixes: ['UN나사-', 'UN-'], groupLabel: '유니파이' },
+  ],
+  b020: [
+    { id: 'b020-pt', name: 'PT', productCount: 22, subIds: ['b02010', 'b02020'], stripPrefixes: ['PT 관용 데이퍼-'], groupLabel: '관용 데이퍼' },
+    { id: 'b020-npt', name: 'NPT', productCount: 22, subIds: ['b02030', 'b02040'], stripPrefixes: ['NPT 관용 데이퍼-'], groupLabel: '관용 데이퍼' },
+    // 실제 상품 데이터에 '테이퍼'로 잘못 적힌 것(b02060)도 같이 떼어 냄
+    { id: 'b020-nptf', name: 'NPTF', productCount: 3, subIds: ['b02050', 'b02060'], stripPrefixes: ['NPTF 관용 데이퍼-', 'NPTF 관용 테이퍼-'], groupLabel: '관용 데이퍼' },
+    // 플러그는 'Rc', 링은 'R'로 이름이 갈려 있어 접두사 둘 다 떼고 칸 이름은 'R/Rc'로 합쳐 보여줌
+    { id: 'b020-r', name: 'R/Rc', productCount: 3, subIds: ['b02070', 'b02080'], stripPrefixes: ['Rc 관용 데이퍼-', 'R 관용 데이퍼-'], groupLabel: '관용 데이퍼' },
+  ],
+  b030: [
+    { id: 'b030-pf', name: 'PF', productCount: 25, subIds: ['b03010', 'b03020'], stripPrefixes: ['PF 관용 평행-'], groupLabel: '관용 평행' },
+    { id: 'b030-g', name: 'G', productCount: 8, subIds: ['b03030', 'b03040'], stripPrefixes: ['G 관용 평행-'], groupLabel: '관용 평행' },
+    { id: 'b030-ps', name: 'PS', productCount: 2, subIds: ['b03050', 'b03060'], stripPrefixes: ['PS 관용 평행-'], groupLabel: '관용 평행' },
+    { id: 'b030-npsm', name: 'NPSM', productCount: 1, subIds: ['b03070'], stripPrefixes: ['NPSM 관용 평행-'], groupLabel: '관용 평행' },
+    { id: 'b030-npsf', name: 'NPSF', productCount: 1, subIds: ['b03080'], stripPrefixes: ['NPSF 관용 평행-'], groupLabel: '관용 평행' },
+  ],
+}
+
+// 쪼개지지 않은 '진짜' 2차 분류인데도 2차 목록에서 다른 분류와 묶어 소제목을 보여주고 싶을 때 씀
+// (LEVEL2_SPLIT_INTO의 groupLabel과 같은 역할이지만, 이쪽은 분류를 안 쪼개고 그대로 둔 채로 묶기만 함)
+// 헬리코일(b070)·한계 게이지(b0a0)는 둘 다 일반 나사게이지와 다른 특수한 게이지라 묶어서 보여줌 — 2026-12-23 피드백
+const LEVEL2_EXTRA_GROUP_LABEL = { b070: '특수·한계 게이지', b0a0: '특수·한계 게이지' }
+
+// LEVEL2_SPLIT_INTO를 조회하기 쉽게 뒤집음: 쪼개져 나온 가상 분류 번호 → { sourceId: 원래 분류 번호, ...그 칸 정보 }
+export const LEVEL2_SPLIT_FROM = Object.entries(LEVEL2_SPLIT_INTO).reduce((acc, [sourceId, items]) => {
+  items.forEach((item) => {
+    acc[item.id] = { sourceId, ...item }
+  })
+  return acc
+}, {})
+
+// 1차 분류 번호 → 그 아래 2차 분류 목록 [{ id, name, image, productCount }] (합쳐지는 분류는 빠지고, 합쳐질
+// 곳의 상품 수에 더해짐. 쪼개지는 분류는 빠지고, 그 자리에 LEVEL2_SPLIT_INTO의 가상 분류들이 대신 들어감)
 export const getLevel2Categories = (sourceId) => {
   const children = CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []
   return children
     .filter((child) => !LEVEL2_MERGE_INTO[child.id] && !LEVEL2_DISCONTINUED.has(child.id))
-    .map((child) => {
+    .flatMap((child) => {
+      if (LEVEL2_SPLIT_INTO[child.id]) {
+        return LEVEL2_SPLIT_INTO[child.id].map((item) => ({
+          id: item.id,
+          name: item.name,
+          image: null,
+          productCount: item.productCount,
+          groupLabel: item.groupLabel,
+        }))
+      }
       const mergedProductCount = (LEVEL2_MERGE_SOURCES[child.id] ?? []).reduce(
         (sum, mergedId) => sum + (children.find((item) => item.id === mergedId)?.productCount ?? 0),
         child.productCount,
       )
-      const merged = { ...child, name: LEVEL2_RENAME[child.id] ?? child.name, productCount: mergedProductCount }
-      if (BLANK_IMAGE_IDS.has(merged.id)) return { ...merged, image: null }
+      const merged = {
+        ...child,
+        name: LEVEL2_RENAME[child.id] ?? child.name,
+        productCount: mergedProductCount,
+        groupLabel: LEVEL2_EXTRA_GROUP_LABEL[child.id],
+      }
+      if (BLANK_IMAGE_IDS.has(merged.id)) return [{ ...merged, image: null }]
       const localImage = getLevel2Image(merged.id)
-      return localImage ? { ...merged, image: localImage } : merged
+      return [localImage ? { ...merged, image: localImage } : merged]
     })
 }
 
