@@ -203,12 +203,18 @@ const DEDUPE_WORD_BY_SOURCE_ID = { 40: '마이크로미터' }
 
 // 제목 옆 보조 설명: 원래는 세부 분류 수('세부 분류 N개')를 보여줬는데, 모든 1차 분류에서
 // '디지매틱+아날로그'로 통일함 (2026-12-21 피드백)
+// 나사게이지(b0)는 디지매틱·아날로그 구분이 없는 상품이라 이 보조 설명 자체를 안 보여줌 — 사장님 피드백(2026-12-23)
 const TITLE_BADGE_TEXT = '디지매틱+아날로그'
+const TITLE_BADGE_HIDDEN_SOURCE_IDS = new Set(['b0'])
+const getTitleBadgeText = (sourceId) => (TITLE_BADGE_HIDDEN_SOURCE_IDS.has(sourceId) ? '' : TITLE_BADGE_TEXT)
+
+// 사진 없이 보여줄 1차 분류: 나사게이지(b0)는 2차 카드마다 사진이 그 분류를 잘 대표하지 못해서 뺌 — 사장님 피드백(2026-12-23)
+const LEVEL2_IMAGE_HIDDEN_SOURCE_IDS = new Set(['b0'])
 
 // 2차 분류 카드 1장 (누르면 그 2차 분류 페이지로): 왼쪽 아이콘(팁 사진 있으면 그걸, 없으면 기존 대표 사진)
 // + 오른쪽에 이름과, 그 분류 상품 코드를 알면 시리즈 코드를, 모르면 상품 수를 보조 정보로 보여줌
 // 모든 1차 분류가 같은 모양을 씀 (예전엔 외측마이크로미터만 이 모양이었는데 다른 분류와 통일함)
-const Level2Card = ({ item, onSelect, displayName, codes }) => (
+const Level2Card = ({ item, onSelect, displayName, codes, showImage = true }) => (
   <ButtonBase
     onClick={onSelect}
     sx={{
@@ -235,19 +241,21 @@ const Level2Card = ({ item, onSelect, displayName, codes }) => (
       },
     }}
   >
-    <Box
-      component="img"
-      src={getTipImage(item.id) ?? item.image}
-      alt=""
-      sx={{
-        width: THUMB_SIZE,
-        height: THUMB_SIZE,
-        flexShrink: 0,
-        objectFit: 'contain',
-        borderRadius: 1.5,
-        bgcolor: '#fff',
-      }}
-    />
+    {showImage && (
+      <Box
+        component="img"
+        src={getTipImage(item.id) ?? item.image}
+        alt=""
+        sx={{
+          width: THUMB_SIZE,
+          height: THUMB_SIZE,
+          flexShrink: 0,
+          objectFit: 'contain',
+          borderRadius: 1.5,
+          bgcolor: '#fff',
+        }}
+      />
+    )}
     <Box sx={{ flex: 1, minWidth: 0 }}>
       <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
         {displayName}
@@ -366,7 +374,7 @@ const IconGridCard = ({ item, onSelect, displayName, codes }) => {
       width: '100%',
       minWidth: 0,
       height: 84, // 고정 높이: 사진을 키워도 칸 크기 자체는 바뀌지 않도록 함(2026-12-17 피드백)
-      border: '1px solid #E5E7EB',
+      border: '1px solid #D1D5DB', // 이미지 있는 1차 분류 카드 테두리를 살짝 더 진하게 — 2026-12-23 피드백
       borderRadius: 2,
       bgcolor: '#fff',
       textAlign: 'center',
@@ -677,8 +685,8 @@ const CategoryGroupPage = ({ onHome }) => {
           <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
             {level1.name}
           </Typography>
-          {level2List.length > 0 && (
-            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{TITLE_BADGE_TEXT}</Typography>
+          {level2List.length > 0 && getTitleBadgeText(sourceId) && (
+            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{getTitleBadgeText(sourceId)}</Typography>
           )}
         </Box>
 
@@ -701,6 +709,7 @@ const CategoryGroupPage = ({ onHome }) => {
                     DEDUPE_WORD_BY_SOURCE_ID[sourceId] ? stripDuplicateWord(item.name, DEDUPE_WORD_BY_SOURCE_ID[sourceId]) : item.name
                   }
                   codes={codesByItem[item.id] ?? []}
+                  showImage={!LEVEL2_IMAGE_HIDDEN_SOURCE_IDS.has(sourceId)}
                 />
               )
             })}

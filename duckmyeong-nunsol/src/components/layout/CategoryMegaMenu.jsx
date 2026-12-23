@@ -288,8 +288,9 @@ const CategoryMegaMenu = ({ onClose }) => {
             <Typography component="h2" sx={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.2, color: '#222' }}>
               {active.name}
             </Typography>
-            {/* 짧은 설명: 세부 분류 수 대신, 1차 분류 페이지(CategoryGroupPage)와 똑같이 '디지매틱+아날로그'로 통일 — 2026-12-21 피드백 */}
-            {level2List.length > 0 && (
+            {/* 짧은 설명: 세부 분류 수 대신, 1차 분류 페이지(CategoryGroupPage)와 똑같이 '디지매틱+아날로그'로 통일 — 2026-12-21 피드백
+                나사게이지(b0)는 디지매틱·아날로그 구분이 없는 상품이라 이 설명 자체를 안 보여줌 — 사장님 피드백(2026-12-23) */}
+            {level2List.length > 0 && active.sourceId !== 'b0' && (
               <Typography component="span" sx={{ ml: 0.5, fontSize: '0.8125rem', color: 'text.secondary' }}>
                 디지매틱+아날로그
               </Typography>

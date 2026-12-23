@@ -1,5 +1,6 @@
 // 자동 수집한 2차 분류 데이터(public/data/categories/{id}.json)를 분류 페이지 화면에 맞는 모양으로 바꿈
 // (직접 손본 페이지 constants/categoryList.js 와 같은 모양이 되도록)
+import { findSpec, hasOutput, hasWaterproof } from './productSpecs'
 
 // 로고 파일 내용이 이름과 맞는 브랜드만 로고로 보여줌 (나머지는 이름 글자로)
 const LOGO_BRANDS = { mitutoyo: 'mitutoyo', dormer: 'dormer', kanetec: 'kanetec', tohnichi: 'tohnichi' }
@@ -17,23 +18,131 @@ const normalizeBadges = (badges) => [...new Set(badges.filter((badge) => badge !
 
 const uniqueOptions = (values) => [...new Set(values.filter(Boolean))]
 
-// 제조사·재고 기준으로 필터를 다시 계산 (자동 수집 데이터 페이지, 또는 그런 페이지끼리 합친 뒤에 씀)
+// 측정범위(규격 '0-25mm' 등)로 필터 묶음을 정함. '1.4x0.3'처럼 범위 모양이 아니면(나사/한계 게이지
+// 등) null — 그런 분류에는 측정범위 필터를 안 보여줌
+const RANGE_PATTERN = /^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mm$/i
+const RANGE_LABELS = { '0-150': '0 - 150 mm', '150-300': '150 - 300 mm', '300+': '300 mm 이상' }
+const getRangeGroup = (size) => {
+  const match = size.match(RANGE_PATTERN)
+  if (!match) return null
+  const max = Number(match[2])
+  if (max <= 150) return '0-150'
+  if (max <= 300) return '150-300'
+  return '300+'
+}
+
+// 분해능 값에서 IP(방수)·SPC(출력)·전압 같은 덧붙은 표시를 떼고 순수 분해능/급수 값만 남김
+//   '0.001_IP65,SPC' → '0.001' (측정장비류 관례, '_'로 구분)
+//   '0.001-DC12-24V' → '0.001' ('-IP'/'-DC'/'-SPC'로 구분하는 분류도 있음)
+//   'GPIP Ⅱ' → 'GPIP Ⅱ' (나사/한계 게이지 급수 표기는 그대로)
+const parseResolutionValue = (value) => value.split(/_|-(?=IP|DC|SPC)/)[0].trim()
+
+// 2~12개의 서로 다른 값이 있고, 절반 이상의 상품에 값이 있어야 "걸러볼 만한" 필터로 봄
+// (너무 적으면(1개) 의미가 없고, 너무 많으면(13개+) 드롭다운이 오히려 복잡해짐)
+const MIN_FILTER_VALUES = 2
+const MAX_FILTER_VALUES = 12
+const isUsefulCategoricalFilter = (values, totalCount) => {
+  const withValue = values.filter((value) => value && value !== '-')
+  return uniqueOptions(withValue).length >= MIN_FILTER_VALUES && uniqueOptions(withValue).length <= MAX_FILTER_VALUES && withValue.length >= totalCount * 0.5
+}
+
+// 자동 수집 데이터 상품 하나에 분류별 필터용 필드를 매김: 규격·분해능/급수·정도 사양을 읽어서
+// 측정범위(range)·분해능/급수(resolution)·정도(accuracy)·방수(waterproof)·데이터출력(output)으로 바꿔 둠
+// (외측 마이크로미터(4010)처럼 디자인팀이 직접 만든 분류는 이미 같은 이름의 필드를 갖고 있어 그대로 씀)
+// — 2026-12-23 피드백: 제조사·재고뿐 아니라 분류마다 중요한 사양으로도 걸러볼 수 있게 해달라는 요청
+export const deriveGenericFilterFields = (product) => {
+  const specs = product.allSpecs ?? product.specs ?? []
+  const size = findSpec(specs, ['규격', '측정범위'])
+  const resolution = findSpec(specs, ['분해능/급수', '분해능'])
+  const accuracy = findSpec(specs, ['정도'])
+  const feature = findSpec(specs, ['기능/특징', '용도', '참고'])
+  return {
+    ...product,
+    range: size === '-' ? null : getRangeGroup(size),
+    resolution: resolution === '-' ? '-' : parseResolutionValue(resolution),
+    accuracy,
+    waterproof: hasWaterproof(resolution, feature, product.name) ? 'yes' : 'no',
+    output: hasOutput(resolution, feature, product.name) ? 'yes' : 'no',
+  }
+}
+
+// 제조사·재고 + (있으면) 측정범위·분해능/급수·정도·방수기능·데이터출력까지 상품 데이터를 보고 필터를 계산
+// (자동 수집 데이터 페이지, 또는 그런 페이지끼리 합친 뒤에 씀. products는 deriveGenericFilterFields를 거친 상태여야 함)
 const buildGenericFilters = (products) => {
   const brands = uniqueOptions(products.map((product) => product.brand))
   const stocks = uniqueOptions(products.map((product) => product.stock))
-  return [
+  const filters = [
     {
       key: 'brand',
       label: '제조사',
       options: brands.map((brand) => ({ value: brand, label: brand, logo: LOGO_BRANDS[brand.toLowerCase()] })),
     },
     { key: 'stock', label: '재고', options: stocks.map((stock) => ({ value: stock, label: stock })) },
-  ].filter((filter) => filter.options.length > 0)
+  ]
+
+  const ranges = products.map((product) => product.range)
+  if (isUsefulCategoricalFilter(ranges, products.length)) {
+    const distinct = uniqueOptions(ranges)
+    filters.push({
+      key: 'range',
+      label: '측정범위',
+      options: ['0-150', '150-300', '300+'].filter((key) => distinct.includes(key)).map((key) => ({ value: key, label: RANGE_LABELS[key] })),
+    })
+  }
+
+  const resolutions = products.map((product) => product.resolution)
+  if (isUsefulCategoricalFilter(resolutions, products.length)) {
+    filters.push({
+      key: 'resolution',
+      label: '분해능/급수',
+      options: uniqueOptions(resolutions)
+        .sort()
+        .map((value) => ({ value, label: value })),
+    })
+  }
+
+  const accuracies = products.map((product) => product.accuracy)
+  if (isUsefulCategoricalFilter(accuracies, products.length)) {
+    filters.push({
+      key: 'accuracy',
+      label: '정도',
+      options: uniqueOptions(accuracies)
+        .sort()
+        .map((value) => ({ value, label: value })),
+    })
+  }
+
+  // 방수·데이터출력은 전부 같은 값이면(예: 전부 미방수) 걸러볼 의미가 없어서, 섞여 있을 때만 보여줌
+  const waterproofs = products.map((product) => product.waterproof)
+  if (uniqueOptions(waterproofs).length > 1) {
+    filters.push({
+      key: 'waterproof',
+      label: '방수기능',
+      options: [
+        { value: 'yes', label: '방수' },
+        { value: 'no', label: '미방수' },
+      ],
+    })
+  }
+
+  const outputs = products.map((product) => product.output)
+  if (uniqueOptions(outputs).length > 1) {
+    filters.push({
+      key: 'output',
+      label: '데이터 출력',
+      options: [
+        { value: 'yes', label: '출력' },
+        { value: 'no', label: '미출력' },
+      ],
+    })
+  }
+
+  return filters.filter((filter) => filter.options.length > 0)
 }
 
 export const normalizeCategoryPage = (data) => {
   const products = data.products.map((product) => ({
-    ...product,
+    ...deriveGenericFilterFields(product),
     badges: normalizeBadges(product.badges),
     specs: pickSpecs(product.specs), // 카드에 보여줄 2줄
     allSpecs: product.specs, // 상세 페이지 정보 표에 쓰는 전체 사양
@@ -54,15 +163,6 @@ export const normalizeCategoryPage = (data) => {
     filters: buildGenericFilters(products),
     products,
   }
-}
-
-// 측정범위(규격 '0-25mm' 등)로 필터 묶음을 정함 (constants/categoryList.js의 getRangeGroup과 같은 기준)
-const getRangeGroup = (size) => {
-  const max = Number(size.split('-')[1]?.replace('mm', ''))
-  if (!Number.isFinite(max)) return null
-  if (max <= 150) return '0-150'
-  if (max <= 300) return '150-300'
-  return '300+'
 }
 
 // 측정범위·분해능·방수기능·데이터출력 필터(디자인팀이 손본 분류 전용)가 있는 곳에 다른 분류 상품을 합칠 때,
@@ -87,6 +187,8 @@ export const mergeCategoryPages = (base, extras) => {
   const hasMicrometerFilters = base.filters.some((filter) => ['range', 'resolution', 'waterproof', 'output'].includes(filter.key))
   const extraProducts = extras.flatMap((page) =>
     page.products.map((product) => {
+      // 자동 수집 데이터끼리 합치는 경우(그 외)는 각 페이지가 normalizeCategoryPage에서 이미
+      // deriveGenericFilterFields를 거쳐 와서 다시 계산할 필요 없음
       const withFields = hasMicrometerFilters
         ? deriveMicrometerFilterFields({ ...product, brand: product.brand?.toLowerCase() ?? product.brand })
         : product

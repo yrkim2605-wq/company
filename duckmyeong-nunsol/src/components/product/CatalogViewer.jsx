@@ -13,7 +13,15 @@ const MOBILE_BREAKPOINT = 600 // MUI 'sm' 기준
 const MIN_READABLE_WIDTH = 360 // px, 이보다 좁아지면 글씨를 읽을 수 없다고 보고 폭 기준으로 바꿈
 
 // 네모 버튼 공통 모양 (어두운 배경 위 흰 아이콘)
-const barButtonSx = { color: '#fff', '&.Mui-disabled': { color: 'rgba(255,255,255,0.3)' } }
+// 확대/축소를 한계까지 눌러서 버튼이 바로 비활성화될 때 브라우저 기본 파란 포커스 테두리가
+// 떠서 눈에 거슬린다는 2026-12-23 피드백으로 outline은 없애고, 포커스 표시는 은은한 배경으로 대신함
+const barButtonSx = {
+  color: '#fff',
+  outline: 'none',
+  '&:focus': { outline: 'none' },
+  '&.Mui-focusVisible': { outline: 'none', backgroundColor: 'rgba(255,255,255,0.12)' },
+  '&.Mui-disabled': { color: 'rgba(255,255,255,0.3)' },
+}
 const topBarSx = { height: TOP_BAR_HEIGHT, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, px: 2, bgcolor: '#1b1c1f', flexShrink: 0 }
 
 // 사진의 실제 가로세로 비율에 맞춰 팝업 크기(px)를 계산함: 가로로 넓은 페이지도, 세로로 긴 페이지도
@@ -57,6 +65,11 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
   const naturalRef = useRef(null)
   const scrollRef = useRef(null)
   const dragStateRef = useRef(null) // { startX, startY, scrollLeft, scrollTop }
+  // 팝업 크기는 열 때 첫 페이지 비율로 한 번만 정하고 고정: 페이지마다 사진 비율이 달라서(카탈로그가
+  // 여러 장 이어붙인 사진을 나눈 경우 등) 그때그때 다시 맞추면 넘길 때마다 창 크기가 바뀌어 거슬림
+  // — 2026-12-23 피드백
+  const sizeLockedRef = useRef(false)
+  const wasOpenRef = useRef(false)
   const open = index !== null && images.length > 0
 
   // 페이지를 넘기면 확대 배율은 처음(화면에 맞춤)으로 되돌림
@@ -66,10 +79,18 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
     onChangeIndex(next)
   }
 
-  // 사진이 로드되면 그 사진의 실제 비율로 팝업 크기를 다시 계산
+  // 열릴 때마다(새로 열 때) 크기를 다시 정할 수 있도록 잠금을 풀어줌
+  useEffect(() => {
+    if (open && !wasOpenRef.current) sizeLockedRef.current = false
+    wasOpenRef.current = open
+  }, [open])
+
+  // 첫 페이지 사진이 로드되면 그 비율로 팝업 크기를 정하고, 그 다음 페이지부터는 다시 맞추지 않음
   const handleImageLoad = (event) => {
+    if (sizeLockedRef.current) return
     naturalRef.current = { width: event.target.naturalWidth, height: event.target.naturalHeight }
     setDialogSize(computeDialogSize(naturalRef.current))
+    sizeLockedRef.current = true
   }
 
   // 키보드 좌우 화살표로도 페이지 넘기기 + 창 크기가 바뀌면 팝업 크기도 다시 계산
@@ -162,6 +183,7 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
             maxWidth: { xs: '100%', sm: '95vw' },
             m: { xs: 0, sm: 2 },
             bgcolor: '#2B2D31',
+            outline: 'none',
           },
         },
       }}
@@ -200,13 +222,22 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
             position: 'absolute',
             inset: 0,
             overflow: 'auto',
+            // 확대/축소를 한계까지 했을 때 스크롤 가능 영역 끝에 닿으면 크롬이 기본으로 파란
+            // 오버스크롤 테두리(글로우)를 보여주는데, 그게 거슬린다는 2026-12-23 피드백으로 꺼둠
+            overscrollBehavior: 'contain',
             display: 'flex',
             // 확대 중엔 넘치는 이미지를 중앙 정렬하면 상단/좌측이 스크롤로 닿지 않는 영역이 되어버려서
-            // flex-start로 두고, 대신 위 useEffect에서 스크롤 위치를 가운데로 맞춰줌
-            alignItems: canPan ? 'flex-start' : fitByWidth ? 'flex-start' : 'center',
+            // flex-start로 두고, 대신 위 useEffect에서 스크롤 위치를 가운데로 맞춰줌. 화면 맞춤(zoom===1)
+            // 상태는 페이지마다 실제 비율이 달라도 항상 가운데 정렬(2026-12-23: 창 크기를 고정하면서
+            // 생긴 문제 — 아래 img 쪽 주석 참고)
+            alignItems: canPan ? 'flex-start' : 'center',
             justifyContent: canPan ? 'flex-start' : 'center',
             cursor: canPan ? (isDragging ? 'grabbing' : 'grab') : 'default',
-            userSelect: isDragging ? 'none' : 'auto',
+            // 사진만 보여주는 영역이라 선택할 텍스트가 없는데, 확대/축소 버튼을 빠르게 여러 번
+            // 누르면 더블클릭으로 인식돼서 사진 전체가 파랗게 선택 표시되는 문제가 있어 계속 꺼둠
+            // (2026-12-23 피드백: "확대/축소 한계치까지 누르면 파란창 뜬다") — 드래그 중일 때만
+            // 막던 걸 항상 막도록 바꿈
+            userSelect: 'none',
           }}
         >
           <Box
@@ -216,7 +247,13 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
             alt={`${title ?? '상품'} 카탈로그 ${index + 1}페이지`}
             draggable={false}
             sx={
-              fitByWidth
+              // 화면 맞춤(zoom===1)일 땐 페이지마다 실제 가로세로 비율이 달라도(카탈로그가 여러 장
+              // 이어붙인 사진을 나눈 경우 등) 항상 창 안에 전체가 다 보이게 함. 창 크기는 첫 페이지
+              // 기준으로 고정돼 있어서(위 sizeLockedRef), 예전처럼 한쪽 꽉 채우기만 하면 비율이 다른
+              // 페이지는 양옆이나 위아래가 창 밖으로 잘려나감 — 2026-12-23 피드백으로 발견
+              zoom === 1
+                ? { maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', display: 'block', flexShrink: 0 }
+                : fitByWidth
                 ? { width: `${zoom * 100}%`, height: 'auto', display: 'block', flexShrink: 0 }
                 : { height: `${zoom * 100}%`, width: 'auto', display: 'block', flexShrink: 0 }
             }
@@ -235,6 +272,8 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
                 transform: 'translateY(-50%)',
                 bgcolor: 'rgba(0,0,0,0.5)',
                 color: '#fff',
+                outline: 'none',
+                '&:focus': { outline: 'none' },
                 '&:hover': { bgcolor: 'rgba(0,0,0,0.7)' },
                 '&.Mui-disabled': { opacity: 0.3, color: '#fff' },
               }}
@@ -251,6 +290,8 @@ const CatalogViewer = ({ images, index, onChangeIndex, onClose, title }) => {
                 transform: 'translateY(-50%)',
                 bgcolor: 'rgba(0,0,0,0.5)',
                 color: '#fff',
+                outline: 'none',
+                '&:focus': { outline: 'none' },
                 '&:hover': { bgcolor: 'rgba(0,0,0,0.7)' },
                 '&.Mui-disabled': { opacity: 0.3, color: '#fff' },
               }}

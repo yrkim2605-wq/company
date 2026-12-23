@@ -14,6 +14,18 @@ a {
   outline-offset: 2px;
 }
 
+/* 사진이나 아이콘 버튼을 빠르게 여러 번 누르면 더블클릭으로 인식돼서 파랗게 선택(드래그 선택)
+   표시되는 문제 — 미니 카탈로그뿐 아니라 상품 카드·돋보기 등 사이트 전체에서 나타나서 여기서
+   한 번에 막음 (2026-12-23 피드백) */
+img {
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.MuiIconButton-root {
+  user-select: none;
+}
+
 /* 운영체제에서 "동작 줄이기"를 켠 사용자에게는 부드러운 스크롤·전환을 끔 */
 @media (prefers-reduced-motion: reduce) {
   html {

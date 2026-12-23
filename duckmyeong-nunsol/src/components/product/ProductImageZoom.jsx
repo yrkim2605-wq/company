@@ -46,12 +46,22 @@ const ProductImageZoom = ({ src, alt, zoom = 1 }) => {
       ref={boxRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={() => setLens(null)}
-      sx={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', cursor: naturalSize ? 'zoom-in' : 'default' }}
+      sx={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        cursor: naturalSize ? 'zoom-in' : 'default',
+        // 사진 옆 아이콘(돋보기/카탈로그 등)을 빠르게 여러 번 누르면 더블클릭으로 인식돼서 사진이
+        // 파랗게 선택 표시되는 문제 — 미니 카탈로그 뷰어와 같은 원인이라 똑같이 꺼둠 (2026-12-23 피드백)
+        userSelect: 'none',
+      }}
     >
       <Box
         component="img"
         src={src}
         alt={alt}
+        draggable={false}
         onLoad={(event) => setNaturalSize({ width: event.target.naturalWidth, height: event.target.naturalHeight })}
         sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${zoom})` }}
       />

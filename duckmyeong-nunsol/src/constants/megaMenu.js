@@ -29,7 +29,8 @@ export const MEGA_MENU_CATEGORIES = [
   { id: 'sensor', sourceId: '80', name: '정밀센서 측정', brands: ['mitutoyo'] },
   { id: 'reference', sourceId: '90', name: '기준/규범 측정', brands: ['mitutoyo'], categoryId: 'reference' },
   { id: 'data-system', sourceId: 'a0', name: '데이터 시스템', brands: ['mitutoyo'] },
-  { id: 'thread-gauge', sourceId: 'b0', name: '나사/한계 게이지', brands: ['shs', 'sk'] },
+  // 1차 분류 이름 '나사/한계 게이지' → '나사게이지'로 변경 — 사장님 피드백(2026-12-23)
+  { id: 'thread-gauge', sourceId: 'b0', name: '나사게이지', brands: ['shs', 'sk'] },
   { id: 'pin-gauge', sourceId: 'c0', name: '핀/링/한계 게이지', brands: ['sk'] },
   { id: 'angle', sourceId: 'd0', name: '규범/각도 측정', brands: ['sk'] },
   { id: 'hardness', sourceId: 'e0', name: '광학/경도 측정', brands: ['sk'] },
@@ -92,11 +93,80 @@ export const LEVEL2_RENAME = {
   '5010': '디지매틱',
   '5050': '검사기',
   '50a0': '부속품',
+  // SHS 나사/한계 게이지(b0) 2차 분류 이름에는 1차 분류 이름과 겹치는 '나사게이지' 글자가 들어있어 뺌
+  // (유니파이 ANSI/MIL·한계 게이지는 '나사게이지'라는 글자가 없어 그대로 둠) — 2026-12-23 피드백
+  'b010': '미터',
+  'b020': '관용 데이퍼',
+  'b030': '관용 평행',
+  'b070': '헬리코일',
+  'b080': '좌',
+  'b090': '휘트워드',
 }
 
 // 단종된 2차 분류: 목록에서 아예 뺌 (디지매틱 솔라형(3030)·다이얼 캘리퍼 게이지(60e0)는 상품이 없는
-// 채로 남아있었는데 단종됐다고 확인돼서 뺌 — 2026-12-17 피드백)
-const LEVEL2_DISCONTINUED = new Set(['3030', '60e0'])
+// 채로 남아있었는데 단종됐다고 확인돼서 뺌 — 2026-12-17 피드백. 좌 나사게이지(b080)·휘트워드
+// 나사게이지(b090)도 실제 사이트에 상품이 등록돼 있지 않아 뺌 — 2026-12-23 피드백. 유니파이
+// 나사-MIL규격(b050)·GO/NO측 나사게이지(b060)도 실제 사이트에 등록된 상품이 없어 뺌 — 2026-12-23 피드백)
+const LEVEL2_DISCONTINUED = new Set(['3030', '60e0', 'b050', 'b060', 'b080', 'b090'])
+
+// 3차 분류(세부 분류) 이름에 2차 분류 이름과 겹치는 글자가 있으면 빼서 안 보이게 함: 고객이 2차에서
+// 이미 그 분류를 눌러 들어왔으니 다시 안 보여줘도 됨 (예: '블레이드' 2차 분류 안의 3차 분류
+// '디지매틱 블레이드-0.75T' → '디지매틱-0.75T', '디지매틱 방수형' 2차 분류 안의 '방수 경제형' →
+// '경제형') — 2026-12-23 피드백
+// 글자 앞뒤가 공백·하이픈·끝일 때만 빼서('다이얼형'처럼 겹쳐 붙은 한 단어는 그대로 둠), 뗀 자리의
+// 남은 공백·하이픈은 자연스럽게 정리함
+// '˚'(도 기호)도 경계로 봄: '15˚/30˚포인트'처럼 기호 바로 뒤에 겹치는 글자가 붙어있는 경우가 있어서
+const isNameBoundary = (char) => char === undefined || char === ' ' || char === '-' || char === '˚'
+
+const stripOnce = (name, needle) => {
+  const index = name.indexOf(needle)
+  if (index === -1) return name
+  if (!isNameBoundary(name[index - 1]) || !isNameBoundary(name[index + needle.length])) return name
+  const stripped = name.slice(0, index) + name.slice(index + needle.length)
+  return stripped.replace(/\s*-\s*/g, '-').replace(/\s{2,}/g, ' ').trim().replace(/^-+|-+$/g, '')
+}
+
+// 2차 제목이 '~형/~식/~용/~기'로 끝나면(예: '방수형') 그 접미사를 뗀 말('방수')도 후보에 넣음:
+// 3차 분류 이름엔 접미사 없이 짧게만 적힌 경우가 많아서('방수 경제형')
+const NAME_SUFFIXES = ['형', '식', '용', '기']
+const titleWordCandidates = (title) => {
+  const words = title.split(' ').filter(Boolean)
+  const candidates = [...words]
+  words.forEach((word) => {
+    NAME_SUFFIXES.forEach((suffix) => {
+      if (word.endsWith(suffix) && word.length > suffix.length + 1) candidates.push(word.slice(0, -suffix.length))
+    })
+  })
+  return [...new Set(candidates)].sort((a, b) => b.length - a.length)
+}
+
+// 제목 단어가 사실은 모델 라인/제품 코드라서('CRYSTA-APEX V', 'RA-10') 단어 단위로 빼면 오히려
+// 식별자가 깨지는 분류: 제목 전체 문구가 그대로 들어있을 때만 빼고, 단어 단위까지는 안 감
+const WORD_STRIP_EXCLUDED_IDS = new Set(['1020', '10b0'])
+
+// 2차 분류 이름('유니')을 빼도 1차 분류 이름('외측 마이크로미터')과 겹치는 글자가 남는 경우: 유니
+// 마이크로미터(40e0)는 '유니'를 빼도 '마이크로미터'가 남아서 요청으로 추가로 뺌 — 2026-12-23 피드백
+const EXTRA_STRIP_WORDS_BY_ID = { '40e0': '마이크로미터' }
+
+export const stripRedundantSubName = (name, categoryTitle, categoryId) => {
+  let result = name
+  if (categoryTitle) {
+    const wholeStripped = stripOnce(result, categoryTitle)
+    if (wholeStripped !== result) {
+      result = wholeStripped
+    } else if (!WORD_STRIP_EXCLUDED_IDS.has(categoryId)) {
+      for (const word of titleWordCandidates(categoryTitle)) {
+        const next = stripOnce(result, word)
+        if (next !== result) {
+          result = next
+          break
+        }
+      }
+    }
+  }
+  const extraWord = EXTRA_STRIP_WORDS_BY_ID[categoryId]
+  return extraWord ? stripOnce(result, extraWord) : result
+}
 
 // 합쳐지는 분류(key) → 합쳐질 곳(value). 목록에서는 key가 사라지고 value 카드 하나로 보임
 //   - 디지매틱-표준외측(4010) + 표준 외측 마이크로미터(4030) → 표준외측 하나로

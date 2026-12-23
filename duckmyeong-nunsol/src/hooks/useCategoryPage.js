@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
 import { CATEGORY_LIST_PAGES } from '../constants/categoryList'
-import { LEVEL2_MERGE_SOURCES, LEVEL2_RENAME, findLevel2 } from '../constants/megaMenu'
+import { LEVEL2_MERGE_SOURCES, LEVEL2_RENAME, findLevel2, stripRedundantSubName } from '../constants/megaMenu'
 import { mergeCategoryPages, normalizeCategoryPage } from '../utils/categoryPage'
 
-// 기존 쇼핑몰 2차 분류 이름 대신, 디자인 피드백으로 바뀐 이름(megaMenu.js의 LEVEL2_RENAME)을 보여줌
-const applyRename = (page) => (LEVEL2_RENAME[page.id] ? { ...page, title: LEVEL2_RENAME[page.id] } : page)
+// 기존 쇼핑몰 2차 분류 이름 대신, 디자인 피드백으로 바뀐 이름(megaMenu.js의 LEVEL2_RENAME)을 보여줌.
+// 3차 분류(세부 분류) 이름에도 이 2차 분류 이름과 겹치는 글자가 있으면 함께 빼줌
+const applyRename = (page) => {
+  const title = LEVEL2_RENAME[page.id] ?? page.title
+  return {
+    ...page,
+    title,
+    subCategories: page.subCategories.map((sub) => ({ ...sub, name: stripRedundantSubName(sub.name, title, page.id) })),
+  }
+}
 
 // 합쳐지는 분류가 없는 listId일 때 쓰는 고정된 빈 배열 (매번 새 배열이면 useEffect가 렌더마다 다시 돎)
 const NO_MERGE_SOURCES = []
