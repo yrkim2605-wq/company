@@ -34,6 +34,29 @@ export const buildLevel2Groups = (items) => {
   return groups
 }
 
+// CategoryGroupPage의 표(그리드) 레이아웃 전용: groupLabel이 달라도 같은 칸(열)에 위아래로 쌓고 싶은
+// 그룹이 있을 때 씀(megaMenu.js의 columnGroup). 유니파이-MIL(b050)을 유니파이-ANSI(b040)와 소제목은
+// 다르게 두되 같은 칸 밑에 쌓아 달라는 피드백(2026-12-24)으로 추가 — columnGroup이 없으면 groupLabel을
+// 칸 기준으로 그대로 써서(buildLevel2Groups와 동일하게) 기존 분류는 전혀 영향받지 않음
+export const buildLevel2Columns = (items) => {
+  const columns = []
+  items.forEach((item) => {
+    const columnKey = item.columnGroup ?? item.groupLabel
+    const lastColumn = columns[columns.length - 1]
+    if (lastColumn && lastColumn.key === columnKey) {
+      const lastBlock = lastColumn.blocks[lastColumn.blocks.length - 1]
+      if (lastBlock && lastBlock.label === item.groupLabel) {
+        lastBlock.items.push(item)
+      } else {
+        lastColumn.blocks.push({ label: item.groupLabel, items: [item] })
+      }
+    } else {
+      columns.push({ key: columnKey, blocks: [{ label: item.groupLabel, items: [item] }] })
+    }
+  })
+  return columns
+}
+
 // 측정범위(규격 '0-25mm' 등)로 필터 묶음을 정함. '1.4x0.3'처럼 범위 모양이 아니면(나사/한계 게이지
 // 등) null — 그런 분류에는 측정범위 필터를 안 보여줌
 const RANGE_PATTERN = /^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mm$/i

@@ -71,7 +71,7 @@ const App = () => {
           />
           <Route path="/quote" element={<QuotePage />} />
           <Route path="/product/:productCode" element={<ProductDetailPage onSelectCategory={selectCategory} />} />
-          <Route path="/categories/:sourceId" element={<CategoryGroupPage onHome={clear} />} />
+          <Route path="/categories/:sourceId" element={<CategoryGroupPage />} />
           <Route path="/category/:listId" element={<CategoryListPage onHome={clear} />} />
           <Route path="/category/:listId/:itemId" element={<CategoryProductPage onSelectCategory={selectCategory} onHome={clear} />} />
           <Route path="*"element={<Navigate to="/" replace />} />

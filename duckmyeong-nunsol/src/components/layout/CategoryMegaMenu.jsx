@@ -149,7 +149,12 @@ const groupLevel2Rows = (items) => {
   return rows
 }
 
-const Level2TextButton = ({ item, onSelect }) => (
+// 자리만 있는 빈 칸(실제 분류 없이 소제목만 남겨둔 것, 예: 나사게이지의 '특수')은 누를 수 없고
+// 준비 중이라는 것만 알 수 있게 흐리게 보여줌 — 2026-12-24 피드백
+const Level2TextButton = ({ item, onSelect }) =>
+  item.isPlaceholder ? (
+    <Box sx={{ width: '100%', py: 0.5, px: 0.5, fontSize: '0.8125rem', color: 'text.secondary' }}>준비 중</Box>
+  ) : (
   <ButtonBase
     onClick={onSelect}
     sx={{
@@ -170,7 +175,7 @@ const Level2TextButton = ({ item, onSelect }) => (
   >
     {level2ItemLabel(item)}
   </ButtonBase>
-)
+  )
 
 const Level2TextGroup = ({ label, items, onSelect }) => (
   <Box sx={{ breakInside: 'avoid', mb: 2.5 }}>

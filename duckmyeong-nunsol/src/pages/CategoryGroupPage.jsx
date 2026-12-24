@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Box, ButtonBase, CircularProgress, Container, IconButton, Pagination, Typography } from '@mui/material'
-import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
 import GridViewIcon from '@mui/icons-material/GridView'
 import ViewListIcon from '@mui/icons-material/ViewList'
@@ -10,14 +9,14 @@ import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
 import CategoryCards from '../components/home/CategoryCards'
 import SeriesCode from '../components/common/SeriesCode'
-import SmallSelect, { PATH_SELECT_WIDTH } from '../components/common/SmallSelect'
+import SmallSelect from '../components/common/SmallSelect'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
 import { getIconImage, getSecondaryTipImage, getTipImage } from '../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
 import { BRANDS, COMPANY_INFO } from '../constants/siteData'
 import useCategoryGroupProducts from '../hooks/useCategoryGroupProducts'
 import usePageTitle from '../hooks/usePageTitle'
-import { buildLevel2Groups } from '../utils/categoryPage'
+import { buildLevel2Columns } from '../utils/categoryPage'
 
 const LINE = '1px solid #D1D5DB'
 const THUMB_SIZE = 64 // 2차 분류 카드 왼쪽 아이콘 크기
@@ -211,9 +210,10 @@ const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, show
         gap: 2,
         width: '100%',
         minWidth: 0,
-        minHeight: compact ? 44 : 84,
+        // compact(특수의 1급·3급·GO·NO 등)는 세부 카테고리(SplitLabelCard, 32px)와 높이를 맞춤 — 2026-12-24 피드백
+        minHeight: compact ? 32 : 84,
         px: 2,
-        py: compact ? 0.75 : 1.5,
+        py: compact ? 0 : 1.5,
         border: '1px solid #E5E7EB',
         borderRadius: 1,
         bgcolor: '#fff',
@@ -275,7 +275,8 @@ const SplitLabelCard = ({ item, onSelect, splitLabel, familyWidth }) => (
       display: 'flex',
       alignItems: 'stretch',
       width: '100%',
-      minHeight: 38,
+      // 세부 카테고리(UNC·UNF 등) 카드 세로 길이를 살짝 줄임(38 → 32) — 2026-12-24 피드백
+      minHeight: 32,
       border: '1px solid #E5E7EB',
       borderRadius: 1,
       bgcolor: '#fff',
@@ -298,22 +299,26 @@ const SplitLabelCard = ({ item, onSelect, splitLabel, familyWidth }) => (
         닿아 보임(2026-12-24 피드백) — 비율 대신 글자 길이만큼만 차지하게(auto) 바꿔 항상 여백이 남게 함.
         단 짝이 있는 카드(familyWidth 전달됨)는 모두 같은 고정 너비로 맞춰 '플러그'가 같은 위치에서
         시작하게 함 */}
-    <Box sx={{ flex: familyWidth ? `0 0 ${familyWidth}px` : '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
-      {/* 'M(ISO)'·'헬리코일'은 가운데 정렬해도 살짝 왼쪽으로 치우쳐 보임(2026-12-24 피드백) —
-          레이아웃에 영향 없는 translateX로 아주 살짝만 오른쪽으로 옮김 */}
-      <Typography
-        className="item-name"
-        sx={{
-          fontSize: '0.9375rem',
-          fontWeight: 700,
-          lineHeight: 1.4,
-          whiteSpace: 'nowrap',
-          transform: ['M(ISO)', '헬리코일'].includes(splitLabel.family) ? 'translateX(2px)' : 'none',
-        }}
-      >
-        {splitLabel.family}
-      </Typography>
-    </Box>
+    {/* 헬리코일처럼 바로 위 소제목과 이름이 같아 카드 안에 또 쓰면 중복일 때(hideFamily)는
+        이 칸 자체를 안 그림 — 2026-12-24 피드백 */}
+    {!splitLabel.hideFamily && (
+      <Box sx={{ flex: familyWidth ? `0 0 ${familyWidth}px` : '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
+        {/* 'M(ISO)'·'헬리코일'은 가운데 정렬해도 살짝 왼쪽으로 치우쳐 보임(2026-12-24 피드백) —
+            레이아웃에 영향 없는 translateX로 아주 살짝만 오른쪽으로 옮김 */}
+        <Typography
+          className="item-name"
+          sx={{
+            fontSize: '0.9375rem',
+            fontWeight: 700,
+            lineHeight: 1.4,
+            whiteSpace: 'nowrap',
+            transform: ['M(ISO)', '헬리코일'].includes(splitLabel.family) ? 'translateX(2px)' : 'none',
+          }}
+        >
+          {splitLabel.family}
+        </Typography>
+      </Box>
+    )}
     <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
       {/* '플러그'/'링'이 가운데보다 오른쪽에 치우쳐 보인다는 피드백(2026-12-24) — 레이아웃에 영향
           없는 translateX로 아주 살짝만 왼쪽으로 옮김 */}
@@ -514,13 +519,17 @@ const LEVEL2_GRID_COLUMNS = { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1f
 // 줄 단위 목록으로 바꿈 — 2026-12-24 피드백. 'PT 플러그/PT 링' 버전으로 되돌려 달라는 피드백(2026-12-24)
 // 으로, 분류 이름을 왼쪽에 한 번만 쓰던 방식(buildFamilyRows)은 빼고 이 짝짓기 방식으로 복원
 // 같은 그룹 안에 플러그/링 짝이 하나라도 있으면(관용 평행의 PF 등), 짝이 없는 카드(NPSM·NPSF — 링이
-// 없음)도 왼쪽 칸에만 놓고 오른쪽은 빈 칸으로 둬서 폭을 맞춤 — 2026-12-24 피드백
+// 없음)도 왼쪽 칸에만 놓고 오른쪽은 빈 칸으로 둬서 폭을 맞춤 — 2026-12-24 피드백.
+// splitLabel이 아예 없는 카드끼리도(특수의 1급·3급, GO·NO) 둘씩 한 줄에 묶어 달라는 피드백(2026-12-24)
+// 으로, splitLabel 없는 카드도 순서대로 둘씩 짝지음
 const groupItemRows = (items) => {
   const rows = []
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i]
     const next = items[i + 1]
-    if (item.splitLabel && next?.splitLabel && item.splitLabel.family === next.splitLabel.family) {
+    const sameFamily = item.splitLabel && next?.splitLabel && item.splitLabel.family === next.splitLabel.family
+    const bothPlain = !item.splitLabel && !next?.splitLabel && next
+    if (sameFamily || bothPlain) {
       rows.push([item, next])
       i += 1
     } else {
@@ -534,61 +543,77 @@ const groupItemRows = (items) => {
   return hasPairedRow ? rows.map((row) => (row.length === 1 ? [row[0], null] : row)) : rows
 }
 
-const Level2GroupColumns = ({ groups, renderCard }) => (
+// 소제목(그룹) 하나를 그 밑의 카드들과 함께 보여줌. 한 칸(열) 안에 소제목이 여러 개 쌓일 수 있어서
+// (유니파이-ANSI 밑에 유니파이-MIL처럼, columnGroup이 같은 경우) Level2GroupColumns에서 블록 단위로 씀
+const Level2GroupBlock = ({ block, renderCard }) => (
+  <Box sx={{ minWidth: 0 }}>
+    {/* 소제목 칸 너비가 글자 길이에 맞춰 제각각이라(2026-12-24 피드백, 카드 가로 길이와 안 맞음)
+        inline-flex 대신 카드와 같은 열 너비(100%)로 맞춤 */}
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: '100%',
+        px: 2,
+        py: 1.5,
+        mb: 1.5,
+        borderRadius: 1,
+        bgcolor: '#1E293B',
+      }}
+    >
+      <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#fff', lineHeight: 1.4, wordBreak: 'keep-all' }}>
+        {block.label}
+      </Typography>
+    </Box>
+    {/* M|플러그·M|링처럼 같은 분류(family)가 용도별로 나뉜 카드 둘은 세로로 쌓지 않고 한 줄에
+        나란히 보여줌(2026-12-24 피드백) — 그 외 카드는 그대로 한 줄씩 */}
+    {/* 카드 줄이 위 소제목 칸과 가로 폭이 똑같아서 딱 붙어 보인다는 피드백(2026-12-24) —
+        양옆에 살짝 여백을 줘서 소제목보다 안쪽에 들어와 보이게 함 */}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, px: 1 }}>
+      {groupItemRows(block.items).map((row, rowIndex) => (
+        // 'M 플러그'·'M 링' 두 카드가 거의 붙어 있어 보여서(2026-12-24 피드백) 간격을 넓힘 —
+        // 단 'M(ISO)'처럼 분류 이름이 긴 카드는 간격(16px)+안쪽 패딩까지 합치면 글자가 들어갈
+        // 자리가 모자라 테두리에 패딩 없이 닿아 보였음(2026-12-24 피드백) — 간격을 12px로 살짝
+        // 줄여 글자가 항상 들어갈 자리를 확보
+        <Box key={row[0]?.id ?? rowIndex} sx={{ display: 'flex', gap: 1.5 }}>
+          {row.map((item, itemIndex) => (
+            <Box key={item?.id ?? `empty-${rowIndex}-${itemIndex}`} sx={{ flex: 1, minWidth: 0 }}>
+              {item ? renderCard(item, row.length === 2 ? SPLIT_FAMILY_WIDTH : undefined) : null}
+            </Box>
+          ))}
+        </Box>
+      ))}
+    </Box>
+  </Box>
+)
+
+// columns: buildLevel2Columns가 만든 [{ key, blocks: [{ label, items }] }]. 칸(열)은 columnGroup(없으면
+// groupLabel) 기준으로 나뉘고, 한 칸 안에서는 소제목(label)이 다른 블록이라도 위아래로 쌓임 —
+// 유니파이-MIL을 유니파이-ANSI 옆이 아니라 밑에 쌓아 달라는 피드백(2026-12-24)으로 groups 대신 columns 사용
+const Level2GroupColumns = ({ columns, renderCard }) => (
   <Box
     sx={{
-      p: { xs: 1.5, md: 2 },
+      // 소제목 줄(미터·관용 데이퍼 등)을 위로 살짝 당김(위쪽 여백만 줄임) — 2026-12-24 피드백
+      pt: { xs: 0.5, md: 0.75 },
+      px: { xs: 1.5, md: 2 },
+      pb: { xs: 1.5, md: 2 },
       display: 'grid',
       // minmax(0, 1fr): 카드 안 코드 글자가 길어서(관용 평행의 'NPSM'/'NPSF' 등) 칸이 밀리는 일 없이
       // 모든 열 너비를 정확히 똑같이 나눔(2026-12-24 피드백)
       gridTemplateColumns: {
         xs: '1fr',
-        sm: `repeat(${Math.min(3, groups.length)}, minmax(0, 1fr))`,
-        md: `repeat(${groups.length}, minmax(0, 1fr))`,
+        sm: `repeat(${Math.min(3, columns.length)}, minmax(0, 1fr))`,
+        md: `repeat(${columns.length}, minmax(0, 1fr))`,
       },
       gap: { xs: 2, md: 3 },
     }}
   >
-    {groups.map((group, index) => (
-      <Box key={group.label ?? index} sx={{ minWidth: 0 }}>
-        {/* 소제목 칸 너비가 글자 길이에 맞춰 제각각이라(2026-12-24 피드백, 카드 가로 길이와 안 맞음)
-            inline-flex 대신 카드와 같은 열 너비(100%)로 맞춤 */}
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '100%',
-            px: 2,
-            py: 1.5,
-            mb: 1.5,
-            borderRadius: 1,
-            bgcolor: '#1E293B',
-          }}
-        >
-          <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#fff', lineHeight: 1.4, wordBreak: 'keep-all' }}>
-            {group.label}
-          </Typography>
-        </Box>
-        {/* M|플러그·M|링처럼 같은 분류(family)가 용도별로 나뉜 카드 둘은 세로로 쌓지 않고 한 줄에
-            나란히 보여줌(2026-12-24 피드백) — 그 외 카드는 그대로 한 줄씩 */}
-        {/* 카드 줄이 위 소제목 칸과 가로 폭이 똑같아서 딱 붙어 보인다는 피드백(2026-12-24) —
-            양옆에 살짝 여백을 줘서 소제목보다 안쪽에 들어와 보이게 함 */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, px: 1 }}>
-          {groupItemRows(group.items).map((row, rowIndex) => (
-            // 'M 플러그'·'M 링' 두 카드가 거의 붙어 있어 보여서(2026-12-24 피드백) 간격을 넓힘 —
-            // 단 'M(ISO)'처럼 분류 이름이 긴 카드는 간격(16px)+안쪽 패딩까지 합치면 글자가 들어갈
-            // 자리가 모자라 테두리에 패딩 없이 닿아 보였음(2026-12-24 피드백) — 간격을 12px로 살짝
-            // 줄여 글자가 항상 들어갈 자리를 확보
-            <Box key={row[0]?.id ?? rowIndex} sx={{ display: 'flex', gap: 1.5 }}>
-              {row.map((item, itemIndex) => (
-                <Box key={item?.id ?? `empty-${rowIndex}-${itemIndex}`} sx={{ flex: 1, minWidth: 0 }}>
-                  {item ? renderCard(item, row.length === 2 ? SPLIT_FAMILY_WIDTH : undefined) : null}
-                </Box>
-              ))}
-            </Box>
-          ))}
-        </Box>
+    {columns.map((column, index) => (
+      <Box key={column.key ?? index} sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        {column.blocks.map((block, blockIndex) => (
+          <Level2GroupBlock key={block.label ?? blockIndex} block={block} renderCard={renderCard} />
+        ))}
       </Box>
     ))}
   </Box>
@@ -797,14 +822,17 @@ const GroupProductSection = ({ status, allProducts }) => {
 
 // 1차 분류 페이지: 그 아래 2차 분류 목록 + 전체 상품. 주소: #/categories/{1차 분류 번호}
 // 홈 화면·상세 페이지 위쪽의 분류 카드를 누르면 여기로 옴
-const CategoryGroupPage = ({ onHome }) => {
+const CategoryGroupPage = () => {
   const { sourceId } = useParams()
   const navigate = useNavigate()
   const level1 = MEGA_MENU_CATEGORIES.find((category) => category.sourceId === sourceId)
   const level2List = getLevel2Categories(sourceId)
 
-  // 아래 '전체 상품' 영역에서 쓸, 이 1차 분류의 2차 분류 전체 상품을 한 번에 불러옴
-  const { status: productsStatus, products: allProducts } = useCategoryGroupProducts(level2List.map((item) => item.id))
+  // 아래 '전체 상품' 영역에서 쓸, 이 1차 분류의 2차 분류 전체 상품을 한 번에 불러옴. 자리만 있는
+  // 빈 칸(isPlaceholder)은 실제 상품 데이터가 없어서 뺌(괜히 404 요청만 생김)
+  const { status: productsStatus, products: allProducts } = useCategoryGroupProducts(
+    level2List.filter((item) => !item.isPlaceholder).map((item) => item.id),
+  )
 
   // 2차 분류별 상품 코드 모음 (sourceItemId = 그 상품이 속한 2차 분류 번호). 실제 상품 데이터가 있는
   // 분류만 코드가 모이고, 없는 분류는 빈 배열이라 카드에서 상품 수 표시로 대신함
@@ -823,40 +851,16 @@ const CategoryGroupPage = ({ onHome }) => {
 
   if (!level1) return <Navigate to="/" replace />
 
-  const goHome = () => {
-    onHome()
-    navigate('/')
-  }
-
-  // 3차(상품 목록) 페이지의 분류 경로는 전부 네모 칸(SmallSelect)인데 이 2차 목록 페이지만 그냥
-  // 텍스트였음 — 의도한 디자인이 아니라 통일이 안 된 것뿐이라, 같은 네모 칸 스타일로 맞춤(2026-12-24 피드백)
-  const level1Options = MEGA_MENU_CATEGORIES.filter((category) => getLevel2Categories(category.sourceId).length > 0).map((category) => ({
-    value: category.sourceId,
-    label: category.name,
-  }))
-
   return (
     <>
       <CategoryCards selectedId={level1.categoryId} />
       <Container maxWidth="lg" sx={{ pt: { xs: 1, md: 2 }, pb: { xs: 6, md: 10 } }}>
-        {/* 경로: HOME > 1차 분류 */}
-        <Box component="nav" aria-label="상품 분류 경로" sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <ButtonBase onClick={goHome} sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
-            HOME
-          </ButtonBase>
-          <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-          <SmallSelect
-            label="1차 분류"
-            value={sourceId}
-            options={level1Options}
-            onChange={(event) => navigate(`/categories/${event.target.value}`)}
-            width={PATH_SELECT_WIDTH}
-          />
-        </Box>
-
+        {/* 경로 칸(HOME > 1차 분류)은 일단 2차 목록 페이지에서만 뺌(2026-12-24 피드백).
+            상세 페이지·3차 분류 페이지(CategoryProductPage·CategoryListPage)의 경로 칸은 그대로 둠 */}
         {/* 제목: 주황 세로 바 + 1차 분류 이름 + 보조 설명(TITLE_BADGE_TEXT) */}
-        {/* 나사게이지(b0)는 소제목이 많아져 전체 세로 길이가 길어져서, 위쪽 여백을 줄여 그만큼 끌어올림 — 2026-12-23 피드백 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: sourceId === 'b0' ? { xs: 1.5, md: 2 } : { xs: 2.5, md: 3 }, pb: sourceId === 'b0' ? 1.5 : 2, mb: sourceId === 'b0' ? 2 : 3, borderBottom: '1px solid #EEF0F2' }}>
+        {/* 나사게이지(b0)는 소제목이 많아져 전체 세로 길이가 길어져서, 위쪽 여백을 줄여 그만큼 끌어올림 — 2026-12-23 피드백.
+            밑 여백(mb)도 미터·관용 데이퍼 등 소제목 줄을 위로 살짝 당기려고 추가로 줄임 — 2026-12-24 피드백 */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: sourceId === 'b0' ? { xs: 1.5, md: 2 } : { xs: 2.5, md: 3 }, pb: sourceId === 'b0' ? 1.5 : 2, mb: sourceId === 'b0' ? 1.25 : 3, borderBottom: '1px solid #EEF0F2' }}>
           <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
           <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
             {level1.name}
@@ -869,6 +873,29 @@ const CategoryGroupPage = ({ onHome }) => {
         {level2List.length > 0 ? (
           (() => {
             const renderCard = (item, familyWidth) => {
+              // 짝 자리를 맞추려고 넣은 완전히 빈 칸(헬리코일 '링' 자리 등) — 테두리도 글자도 없이
+              // 그냥 비워 둠 — 2026-12-24 피드백
+              if (item.isBlank) return null
+              // 자리만 있는 빈 칸(실제 분류 없이 소제목만 남겨둔 것, 예: 나사게이지의 '특수') — 누를 수
+              // 없고 준비 중이라는 것만 알 수 있게 점선 테두리로 표시 — 2026-12-24 피드백
+              if (item.isPlaceholder) {
+                return (
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '100%',
+                      minHeight: 32,
+                      border: '1px dashed #D1D5DB',
+                      borderRadius: 1,
+                      color: 'text.secondary',
+                    }}
+                  >
+                    <Typography sx={{ fontSize: '0.8125rem' }}>준비 중</Typography>
+                  </Box>
+                )
+              }
               if (item.splitLabel) {
                 return (
                   <SplitLabelCard
@@ -897,8 +924,8 @@ const CategoryGroupPage = ({ onHome }) => {
             // 나사게이지(SHS)처럼 2차 분류가 소제목(groupLabel)으로 묶이는 1차 분류는 참고 이미지(SHS 2차
             // 카테고리 예시.png)의 표 배치로, 나머지는 기존 5열 그리드로 보여줌
             if (level2List.some((item) => item.groupLabel)) {
-              const groups = buildLevel2Groups(level2List)
-              return <Level2GroupColumns groups={groups} renderCard={renderCard} />
+              const columns = buildLevel2Columns(level2List)
+              return <Level2GroupColumns columns={columns} renderCard={renderCard} />
             }
 
             return (
