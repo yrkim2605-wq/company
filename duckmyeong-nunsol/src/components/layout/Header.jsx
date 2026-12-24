@@ -313,7 +313,7 @@ const Header = ({ query, onSearch, onSelectCategory, onHome }) => {
     <AppBar position="static" color="inherit" elevation={0}>
       {/* 1단: 로고 + 검색 + 로그인/회원가입/장바구니 */}
       <Container maxWidth="lg">
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2, lg: 2.5 }, height: { xs: 56, md: 72 } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2, lg: 2.5 }, minHeight: { xs: 56, md: 72, lg: 92 }, py: { lg: 1 } }}>
           <IconButton onClick={handleDrawerToggle} sx={{ display: { md: 'none' } }} aria-label="메뉴 열기">
             <MenuIcon />
           </IconButton>

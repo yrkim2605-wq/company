@@ -14,7 +14,7 @@ const HomePage = ({ filter, isFiltering, onSearch, onToggleCategory, onShowAll, 
         <ProductSection filter={filter} isFiltering={isFiltering} onShowAll={onShowAll} onClear={onClear} />
       </Reveal>
       <Reveal>
-        <BrandSection onSelectBrand={onSearch} onShowAll={onShowAll} />
+        <BrandSection onSelectBrand={onSearch} />
       </Reveal>
       <Reveal>
         <CompanyIntro />

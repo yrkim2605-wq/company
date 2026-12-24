@@ -10,6 +10,7 @@ import { BrandLabel } from '../components/category/FilterSidebar'
 import ListProductCard from '../components/category/ListProductCard'
 import CategoryCards from '../components/home/CategoryCards'
 import SeriesCode from '../components/common/SeriesCode'
+import SmallSelect, { PATH_SELECT_WIDTH } from '../components/common/SmallSelect'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
 import { getIconImage, getSecondaryTipImage, getTipImage } from '../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
@@ -42,35 +43,6 @@ const getIconImageHeight = (id) => ICON_IMAGE_HEIGHT_OVERRIDE[id] ?? BASE_ICON_I
 // 보임) — 자동 계산한 코드로 대신 채우지 않고 실제 사이트처럼 상품 수로 보여줌 — 2026-12-21 피드백
 const ICON_CARD_NO_CODE_IDS = new Set(['40j0', '40k0'])
 
-// 작은 선택창 (브라우저 기본 select)
-const SmallSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
-  <Box
-    component="select"
-    aria-label={label}
-    value={value}
-    onChange={onChange}
-    sx={{
-      minWidth,
-      maxWidth: 240,
-      height: 28,
-      px: 1,
-      border: LINE,
-      borderRadius: 1,
-      bgcolor: '#fff',
-      font: 'inherit',
-      fontSize: '0.75rem',
-      fontWeight: 500,
-      cursor: 'pointer',
-      '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-    }}
-  >
-    {options.map((option) => (
-      <option key={option.value} value={option.value}>
-        {option.label}
-      </option>
-    ))}
-  </Box>
-)
 
 // 상품 위 필터 전용 선택창 (알약 모양, 값을 고르면 주황색으로 강조)
 const FilterSelect = ({ label, value, options, onChange, minWidth = 96 }) => (
@@ -291,14 +263,19 @@ const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, show
 // 소제목(미터) 밑에서 한 분류(M)가 용도별로 더 나뉠 때 쓰는 카드: 세로 구분선으로 둘로 나눠
 // 왼쪽엔 분류 이름(M), 오른쪽엔 용도(플러그/링)를 같이 보여줌 — 사장님 의견으로 한 번 바꿨다가
 // '그 전 버전(PT 플러그/PT 링)으로 되돌려 달라는 피드백(2026-12-24)으로 복원
-const SplitLabelCard = ({ item, onSelect, splitLabel }) => (
+// 짝을 이루는 카드들(M|플러그/M|링, NPSM|플러그 등) 사이에서 분류 이름 칸 너비를 통일하는 값.
+// 'M(ISO)'처럼 가장 긴 분류 이름(58px)에 맞춰, 'G'처럼 짧은 이름이 있어도 '플러그'/'링' 텍스트가
+// 항상 같은 x 위치에서 시작하게 함 — 2026-12-24 피드백("플러그끼리 위치가 통일됐으면")
+const SPLIT_FAMILY_WIDTH = 58
+
+const SplitLabelCard = ({ item, onSelect, splitLabel, familyWidth }) => (
   <ButtonBase
     onClick={onSelect}
     sx={{
       display: 'flex',
       alignItems: 'stretch',
       width: '100%',
-      minHeight: 44,
+      minHeight: 38,
       border: '1px solid #E5E7EB',
       borderRadius: 1,
       bgcolor: '#fff',
@@ -314,15 +291,33 @@ const SplitLabelCard = ({ item, onSelect, splitLabel }) => (
     }}
   >
     {/* 헬리코일처럼 글자가 4자인 한글 분류명이 좁은 칸에서 한 글자씩 세로로 끊겨 보여서(2026-12-24 피드백)
-        왼쪽 칸 비율을 34%→42%로 넓히고 줄바꿈 없이 한 줄에 쓰이게 함 */}
-    <Box sx={{ flex: '0 0 42%', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
-      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 500, color: 'text.secondary', lineHeight: 1.4, whiteSpace: 'nowrap' }}>
+        줄바꿈 없이 한 줄에 쓰이게 함 */}
+    {/* M이 플러그/링보다 흐려서 위계가 반대로 보인다는 피드백(2026-12-24) — 분류 이름(M)이 더 중요한
+        정보라 진하게, 용도(플러그/링)는 흐리게 바꿈 */}
+    {/* 비율(34%→42%)을 고정하면 'M(ISO)'처럼 긴 이름은 칸보다 글자가 더 넓어져 패딩 없이 테두리에
+        닿아 보임(2026-12-24 피드백) — 비율 대신 글자 길이만큼만 차지하게(auto) 바꿔 항상 여백이 남게 함.
+        단 짝이 있는 카드(familyWidth 전달됨)는 모두 같은 고정 너비로 맞춰 '플러그'가 같은 위치에서
+        시작하게 함 */}
+    <Box sx={{ flex: familyWidth ? `0 0 ${familyWidth}px` : '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
+      {/* 'M(ISO)'·'헬리코일'은 가운데 정렬해도 살짝 왼쪽으로 치우쳐 보임(2026-12-24 피드백) —
+          레이아웃에 영향 없는 translateX로 아주 살짝만 오른쪽으로 옮김 */}
+      <Typography
+        className="item-name"
+        sx={{
+          fontSize: '0.9375rem',
+          fontWeight: 700,
+          lineHeight: 1.4,
+          whiteSpace: 'nowrap',
+          transform: ['M(ISO)', '헬리코일'].includes(splitLabel.family) ? 'translateX(2px)' : 'none',
+        }}
+      >
         {splitLabel.family}
       </Typography>
     </Box>
-    <Box sx={{ width: '1px', my: 1, bgcolor: '#E5E7EB' }} />
-    <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 1 }}>
-      <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+    <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
+      {/* '플러그'/'링'이 가운데보다 오른쪽에 치우쳐 보인다는 피드백(2026-12-24) — 레이아웃에 영향
+          없는 translateX로 아주 살짝만 왼쪽으로 옮김 */}
+      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 500, color: 'text.secondary', lineHeight: 1.4, wordBreak: 'keep-all', transform: 'translateX(-2px)' }}>
         {splitLabel.part}
       </Typography>
     </Box>
@@ -532,9 +527,11 @@ const groupItemRows = (items) => {
       rows.push([item])
     }
   }
-  // 짝이 없어도 splitLabel 카드(헬리코일처럼 그룹에 혼자뿐인 경우 포함)는 항상 왼쪽 절반 폭으로
-  // 두고 오른쪽을 비움 — 전체 폭으로 커지지 않게(2026-12-24 피드백)
-  return rows.map((row) => (row.length === 1 && row[0].splitLabel ? [row[0], null] : row))
+  // 같은 그룹 안에 짝(플러그/링 둘 다 있는 카드)이 하나라도 있을 때만, 짝이 없는 카드도 왼쪽 절반
+  // 폭으로 맞춤(NPSM·NPSF). 헬리코일처럼 그룹에 혼자뿐이면 맞춰야 할 짝이 없고, 글자도 많아 비좁아
+  // 보이므로 전체 폭 그대로 둠 — 2026-12-24 피드백
+  const hasPairedRow = rows.some((row) => row.length === 2)
+  return hasPairedRow ? rows.map((row) => (row.length === 1 ? [row[0], null] : row)) : rows
 }
 
 const Level2GroupColumns = ({ groups, renderCard }) => (
@@ -575,12 +572,18 @@ const Level2GroupColumns = ({ groups, renderCard }) => (
         </Box>
         {/* M|플러그·M|링처럼 같은 분류(family)가 용도별로 나뉜 카드 둘은 세로로 쌓지 않고 한 줄에
             나란히 보여줌(2026-12-24 피드백) — 그 외 카드는 그대로 한 줄씩 */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+        {/* 카드 줄이 위 소제목 칸과 가로 폭이 똑같아서 딱 붙어 보인다는 피드백(2026-12-24) —
+            양옆에 살짝 여백을 줘서 소제목보다 안쪽에 들어와 보이게 함 */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, px: 1 }}>
           {groupItemRows(group.items).map((row, rowIndex) => (
-            <Box key={row[0]?.id ?? rowIndex} sx={{ display: 'flex', gap: 1 }}>
+            // 'M 플러그'·'M 링' 두 카드가 거의 붙어 있어 보여서(2026-12-24 피드백) 간격을 넓힘 —
+            // 단 'M(ISO)'처럼 분류 이름이 긴 카드는 간격(16px)+안쪽 패딩까지 합치면 글자가 들어갈
+            // 자리가 모자라 테두리에 패딩 없이 닿아 보였음(2026-12-24 피드백) — 간격을 12px로 살짝
+            // 줄여 글자가 항상 들어갈 자리를 확보
+            <Box key={row[0]?.id ?? rowIndex} sx={{ display: 'flex', gap: 1.5 }}>
               {row.map((item, itemIndex) => (
                 <Box key={item?.id ?? `empty-${rowIndex}-${itemIndex}`} sx={{ flex: 1, minWidth: 0 }}>
-                  {item ? renderCard(item) : null}
+                  {item ? renderCard(item, row.length === 2 ? SPLIT_FAMILY_WIDTH : undefined) : null}
                 </Box>
               ))}
             </Box>
@@ -825,19 +828,30 @@ const CategoryGroupPage = ({ onHome }) => {
     navigate('/')
   }
 
+  // 3차(상품 목록) 페이지의 분류 경로는 전부 네모 칸(SmallSelect)인데 이 2차 목록 페이지만 그냥
+  // 텍스트였음 — 의도한 디자인이 아니라 통일이 안 된 것뿐이라, 같은 네모 칸 스타일로 맞춤(2026-12-24 피드백)
+  const level1Options = MEGA_MENU_CATEGORIES.filter((category) => getLevel2Categories(category.sourceId).length > 0).map((category) => ({
+    value: category.sourceId,
+    label: category.name,
+  }))
+
   return (
     <>
       <CategoryCards selectedId={level1.categoryId} />
       <Container maxWidth="lg" sx={{ pt: { xs: 1, md: 2 }, pb: { xs: 6, md: 10 } }}>
         {/* 경로: HOME > 1차 분류 */}
-        <Box component="nav" aria-label="상품 분류 경로" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <ButtonBase onClick={goHome} sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>
+        <Box component="nav" aria-label="상품 분류 경로" sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+          <ButtonBase onClick={goHome} sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
             HOME
           </ButtonBase>
-          <ChevronRightIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
-          <Box component="span" sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>
-            {level1.name}
-          </Box>
+          <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+          <SmallSelect
+            label="1차 분류"
+            value={sourceId}
+            options={level1Options}
+            onChange={(event) => navigate(`/categories/${event.target.value}`)}
+            width={PATH_SELECT_WIDTH}
+          />
         </Box>
 
         {/* 제목: 주황 세로 바 + 1차 분류 이름 + 보조 설명(TITLE_BADGE_TEXT) */}
@@ -854,9 +868,16 @@ const CategoryGroupPage = ({ onHome }) => {
 
         {level2List.length > 0 ? (
           (() => {
-            const renderCard = (item) => {
+            const renderCard = (item, familyWidth) => {
               if (item.splitLabel) {
-                return <SplitLabelCard item={item} onSelect={() => navigate(`/category/${item.id}`)} splitLabel={item.splitLabel} />
+                return (
+                  <SplitLabelCard
+                    item={item}
+                    onSelect={() => navigate(`/category/${item.id}`)}
+                    splitLabel={item.splitLabel}
+                    familyWidth={familyWidth}
+                  />
+                )
               }
               const Card = ICON_SOURCE_IDS.has(sourceId) ? IconGridCard : Level2Card
               return (

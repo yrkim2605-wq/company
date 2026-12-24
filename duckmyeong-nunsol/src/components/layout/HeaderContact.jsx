@@ -40,7 +40,7 @@ export const ContactBox = ({ sx }) => (
     }}
   >
     <ContactItem Icon={PhoneOutlinedIcon} label="대표전화">
-      {[COMPANY_INFO.tel, COMPANY_INFO.officeTel].map((number) => (
+      {[COMPANY_INFO.tel, COMPANY_INFO.officeTel, COMPANY_INFO.officeTel2].map((number) => (
         <Link key={number} href={toTelHref(number)} underline="hover" aria-label={`대표전화 ${number} 전화하기`} sx={numberSx}>
           {number}
         </Link>

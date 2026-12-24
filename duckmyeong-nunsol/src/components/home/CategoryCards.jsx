@@ -48,6 +48,7 @@ const CategoryCards = ({ selectedId, onSelect, compact = false }) => {
               cursor: 'pointer',
               '&:hover .category-circle, &:focus-visible .category-circle': {
                 borderColor: 'primary.main',
+                bgcolor: '#FFF4ED',
                 boxShadow: '0 4px 12px rgba(242,106,27,0.2)',
                 transform: 'translateY(-2px)',
               },
@@ -77,8 +78,9 @@ const CategoryCards = ({ selectedId, onSelect, compact = false }) => {
                 src={category.image}
                 alt=""
                 sx={{
-                  width: { xs: 52, md: 70 },
-                  height: { xs: 52, md: 70 },
+                  // 2026-12-24 피드백: 동그라미 안 제품 이미지를 25% 키움
+                  width: { xs: 65, md: 88 },
+                  height: { xs: 65, md: 88 },
                   objectFit: 'contain',
                   mixBlendMode: 'multiply',
                   transition: 'transform .2s',

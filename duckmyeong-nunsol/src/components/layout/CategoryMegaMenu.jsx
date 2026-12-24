@@ -127,29 +127,65 @@ const Level2Item = ({ item, onSelect, useTipImage, onPreview, onPreviewEnd }) =>
 // 나사게이지(b0)처럼 groupLabel이 붙은 분류를 위한 레이아웃: 레퍼런스(경화상사_2차카테고리.png)처럼
 // 소제목 아래 세로 목록을 두고, 여러 그룹을 여러 단에 자연스럽게 흘려보냄 — 2026-12-23 요청
 // (표 느낌의 가로 묶음보다 소제목이 더 또렷하고, 참고 사진이 레퍼런스처럼 간결함)
+// 플러그/링으로 쪼개진 2차 분류는 item.name이 그냥 '플러그'·'링'뿐이라 이 목록에서 계속
+// '플러그, 링, 플러그, 링...'처럼 구분이 안 됨 — 분류 이름(family)을 앞에 붙여줌(2026-12-24 피드백,
+// 분류 경로 드롭다운(CategoryListPage)에서 같은 문제를 고친 것과 동일한 방식)
+const level2ItemLabel = (item) => (item.splitLabel ? `${item.splitLabel.family} ${item.splitLabel.part}` : item.name)
+
+// 'M 플러그'·'M 링'처럼 같은 분류(family)가 용도별로 나뉜 항목 둘은 세로로 쌓지 않고 한 줄에
+// 나란히 보여줌 — 2차 목록 페이지(CategoryGroupPage)의 카드 배치와 같은 방식(2026-12-24 피드백)
+const groupLevel2Rows = (items) => {
+  const rows = []
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]
+    const next = items[i + 1]
+    if (item.splitLabel && next?.splitLabel && item.splitLabel.family === next.splitLabel.family) {
+      rows.push([item, next])
+      i += 1
+    } else {
+      rows.push([item])
+    }
+  }
+  return rows
+}
+
+const Level2TextButton = ({ item, onSelect }) => (
+  <ButtonBase
+    onClick={onSelect}
+    sx={{
+      display: 'block',
+      width: '100%',
+      justifyContent: 'flex-start',
+      textAlign: 'left',
+      py: 0.5,
+      px: 0.5,
+      borderRadius: 1,
+      fontSize: '0.8125rem',
+      // 세부 분류 글자가 너무 흐려 보인다는 피드백(2026-12-24) — 기본 회색(text.secondary, #666)보다
+      // 살짝 더 진하게
+      color: '#555',
+      transition: 'color .15s',
+      '&:hover, &:focus-visible': { color: 'primary.main' },
+    }}
+  >
+    {level2ItemLabel(item)}
+  </ButtonBase>
+)
+
 const Level2TextGroup = ({ label, items, onSelect }) => (
   <Box sx={{ breakInside: 'avoid', mb: 2.5 }}>
-    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#222', mb: 0.75 }}>{label}</Typography>
-    {items.map((item) => (
-      <ButtonBase
-        key={item.id}
-        onClick={() => onSelect(item.id)}
-        sx={{
-          display: 'block',
-          width: '100%',
-          justifyContent: 'flex-start',
-          textAlign: 'left',
-          py: 0.5,
-          px: 0.5,
-          borderRadius: 1,
-          fontSize: '0.8125rem',
-          color: 'text.secondary',
-          transition: 'color .15s',
-          '&:hover, &:focus-visible': { color: 'primary.main' },
-        }}
-      >
-        {item.name}
-      </ButtonBase>
+    {/* 소제목(미터·관용 데이퍼·유니파이 등)을 아래 목록과 구분되게 회색 선으로 나눔 — 2026-12-24 피드백 */}
+    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#222', pb: 0.75, mb: 0.75, borderBottom: '1px solid #E5E7EB' }}>
+      {label}
+    </Typography>
+    {groupLevel2Rows(items).map((row) => (
+      <Box key={row[0].id} sx={{ display: 'flex', gap: 0.5 }}>
+        {row.map((item) => (
+          <Box key={item.id} sx={{ flex: 1, minWidth: 0 }}>
+            <Level2TextButton item={item} onSelect={() => onSelect(item.id)} />
+          </Box>
+        ))}
+      </Box>
     ))}
   </Box>
 )

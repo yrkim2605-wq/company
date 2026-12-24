@@ -116,7 +116,7 @@ const FloatingMenu = () => {
         }}
       >
         <Paper
-          elevation={3}
+          elevation={1}
           sx={{
             display: isWide || isOpen ? 'flex' : 'none',
             flexDirection: 'column',
@@ -126,7 +126,8 @@ const FloatingMenu = () => {
             // 위아래가 둥근 모양이라 맨 위 제목·맨 아래 아이콘이 테두리에 붙지 않도록 여백을 더 줌
             pt: 2.25,
             pb: 1.5,
-            borderRadius: 8,
+            // 2026-12-24 피드백: 그림자를 약하게(elevation 3→1), 모서리 곡률도 줄임
+            borderRadius: 3,
             // 키가 작은 화면에서도 메뉴가 잘리지 않도록 안에서 스크롤
             // 아래로 내린 만큼 높이를 줄여서, 메뉴가 길어도 위쪽은 헤더 밑(약 136px)에서 시작하고 아래쪽은 화면 안에 들어오게 함
             maxHeight: isWide ? 'calc(100vh - 152px)' : 'calc(100vh - 140px)',
@@ -199,7 +200,7 @@ const FloatingMenu = () => {
               height: 44,
               bgcolor: 'primary.main',
               color: '#fff',
-              boxShadow: 3,
+              boxShadow: 1,
               '&:hover': { bgcolor: 'primary.dark' },
             }}
           >
@@ -216,7 +217,7 @@ const FloatingMenu = () => {
             height: 44,
             bgcolor: '#111',
             color: '#fff',
-            boxShadow: 3,
+            boxShadow: 1,
             opacity: isTopButtonVisible ? 1 : 0,
             pointerEvents: isTopButtonVisible ? 'auto' : 'none',
             transition: 'opacity .2s',
@@ -244,6 +245,22 @@ const FloatingMenu = () => {
             <Typography component="a" href="tel:16449879" sx={{ display: 'block', fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.3 }}>
               {COMPANY_INFO.tel}
             </Typography>
+            {/* 헤더에 따로 있던 사무실 전화·팩스 상자를 없애고 이 안내창으로 옮김 — 2026-12-24 피드백 */}
+            <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+              {[COMPANY_INFO.officeTel, COMPANY_INFO.officeTel2].map((number) => (
+                <Typography
+                  key={number}
+                  component="a"
+                  href={`tel:${number.replace(/-/g, '')}`}
+                  sx={{ display: 'block', fontSize: '0.9375rem', fontWeight: 600, color: 'text.primary' }}
+                >
+                  {number}
+                </Typography>
+              ))}
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                팩스 {COMPANY_INFO.fax}
+              </Typography>
+            </Box>
             <Box sx={{ my: 1.5, py: 1.5, borderTop: '1px solid #E5E7EB', borderBottom: '1px solid #E5E7EB' }}>
               <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>상담시간 {COMPANY_INFO.hours}</Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>

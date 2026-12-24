@@ -224,6 +224,7 @@ export const COMPANY_INFO = {
   email: 'shop@duckmyoung.com',
   tel: '1644-9879',
   officeTel: '051-714-0949',
+  officeTel2: '02-898-2003',
   fax: '051-775-9622',
   hours: '평일 09:00 ~ 18:00',
   holiday: '일요일 및 공휴일은 휴무',

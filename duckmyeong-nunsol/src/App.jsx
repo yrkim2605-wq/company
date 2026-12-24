@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Box } from '@mui/material'
 import Header from './components/layout/Header'
+import AnnouncementBar from './components/layout/AnnouncementBar'
 import Footer from './components/layout/Footer'
 import FloatingMenu from './components/layout/FloatingMenu'
 import HomePage from './pages/HomePage'
@@ -53,6 +54,7 @@ const App = () => {
       >
         본문 바로가기
       </Box>
+      <AnnouncementBar />
       <Header query={filter.query} onSearch={search} onSelectCategory={selectCategory} onHome={clear} />
       <main id="main" tabIndex={-1} style={{ outline: 'none' }}>
         <Routes>
