@@ -62,7 +62,12 @@ const Breadcrumb = ({ page, subId, onHome, onSelectSub }) => {
     label: category.name,
   }))
   const siblings = getLevel2Categories(page.parentId)
-  const level2Options = siblings.length > 0 ? siblings.map((item) => ({ value: item.id, label: item.name })) : [{ value: page.id, label: page.title }]
+  // 플러그/링으로 쪼개진 2차 분류는 이름이 그냥 '플러그'·'링'뿐이라 이 드롭다운에서 'M 플러그,
+  // M 링, PT 플러그, PT 링...'처럼 계속 겹쳐 보여 구분이 안 됨 — 분류 이름(family) 앞에 붙여줌(2026-12-24 피드백)
+  const level2Options =
+    siblings.length > 0
+      ? siblings.map((item) => ({ value: item.id, label: item.splitLabel ? `${item.splitLabel.family} ${item.splitLabel.part}` : item.name }))
+      : [{ value: page.id, label: page.title }]
   const level3Options = [{ value: '', label: '전체' }, ...page.subCategories.map((sub) => ({ value: sub.id, label: sub.name }))]
 
   const goLevel1 = (sourceId) => {
@@ -79,7 +84,8 @@ const Breadcrumb = ({ page, subId, onHome, onSelectSub }) => {
       <SmallSelect label="1차 분류" value={level1?.sourceId ?? ''} options={level1Options} onChange={(event) => goLevel1(event.target.value)} width={PATH_SELECT_WIDTH} />
       <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
       <SmallSelect label="2차 분류" value={page.id} options={level2Options} onChange={(event) => navigate(`/category/${event.target.value}`)} width={PATH_SELECT_WIDTH} />
-      {page.subCategories.length > 0 && (
+      {/* 세부 분류가 1개뿐이면 골라도 결과가 똑같아 의미 없는 선택지라 아예 안 보여줌 — 2026-12-24 피드백 */}
+      {page.subCategories.length > 1 && (
         <>
           <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
           <SmallSelect label="3차 분류" value={subId ?? ''} options={level3Options} onChange={(event) => onSelectSub(event.target.value || null)} width={PATH_SELECT_WIDTH} />
@@ -132,57 +138,55 @@ const useCodesBySubId = (products, { stripFamilyPrefix = false } = {}) =>
 const SubCategoryArea = ({ page, subId, onSelectSub }) => {
   const codesBySubId = useCodesBySubId(page.products, { stripFamilyPrefix: page.parentId === 'b0' })
 
-  return (
-    <Box>
-      {page.subCategories.length > 0 && (
-        // 2차 분류 카드(CategoryGroupPage의 Level2Card)와 같은 틀을 쓰되, 코드가 시리즈 번호만 남아
-        // 짧아져서(2026-12-21) 이름 오른쪽에 한 줄로 넣고 칸 높이를 줄임 — 2026-12-21 피드백. 이미지는 뺌
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.25 }}>
-          {page.subCategories.map((sub) => {
-            const isActive = subId === sub.id
-            const codes = codesBySubId[sub.id] ?? []
-            return (
-              <ButtonBase
-                key={sub.id}
-                onClick={() => onSelectSub(isActive ? null : sub.id)}
-                aria-pressed={isActive}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 1,
-                  width: '100%',
-                  minHeight: 44,
-                  px: 2,
-                  py: 1,
-                  border: '1px solid',
-                  borderColor: isActive ? 'primary.main' : '#E5E7EB',
-                  borderRadius: 2,
-                  bgcolor: isActive ? '#FFF4ED' : '#fff',
-                  textAlign: 'left',
-                  transition: 'border-color .15s, background-color .15s, box-shadow .15s',
-                  '& .sub-name': { color: isActive ? 'primary.main' : 'inherit' },
-                  '&:hover, &:focus-visible': {
-                    borderColor: 'primary.main',
-                    bgcolor: '#FFF9F5',
-                    boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
-                    '& .sub-name': { color: 'primary.main' },
-                  },
-                }}
-              >
-                <Box component="span" className="sub-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all', flexShrink: 0, transition: 'color .15s' }}>
-                  {sub.name}
-                </Box>
-                <SeriesCode
-                  codes={codes}
-                  maxItems={page.parentId === 'b0' ? 4 : 3}
-                  sx={{ flex: 1, minWidth: 0, textAlign: 'right' }}
-                />
-              </ButtonBase>
-            )
-          })}
+  // 2차 분류 카드(CategoryGroupPage의 Level2Card)와 같은 틀을 쓰되, 코드가 시리즈 번호만 남아
+  // 짧아져서(2026-12-21) 이름 오른쪽에 한 줄로 넣고 칸 높이를 줄임 — 2026-12-21 피드백. 이미지는 뺌
+  const renderSubCard = (sub) => {
+    const isActive = subId === sub.id
+    const codes = codesBySubId[sub.id] ?? []
+    return (
+      <ButtonBase
+        onClick={() => onSelectSub(isActive ? null : sub.id)}
+        aria-pressed={isActive}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+          width: '100%',
+          minHeight: 44,
+          px: 2,
+          py: 1,
+          border: '1px solid',
+          borderColor: isActive ? 'primary.main' : '#E5E7EB',
+          borderRadius: 2,
+          bgcolor: isActive ? '#FFF4ED' : '#fff',
+          textAlign: 'left',
+          transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+          '& .sub-name': { color: isActive ? 'primary.main' : 'inherit' },
+          '&:hover, &:focus-visible': {
+            borderColor: 'primary.main',
+            bgcolor: '#FFF9F5',
+            boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
+            '& .sub-name': { color: 'primary.main' },
+          },
+        }}
+      >
+        <Box component="span" className="sub-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all', flexShrink: 0, transition: 'color .15s' }}>
+          {sub.name}
         </Box>
-      )}
+        <SeriesCode codes={codes} maxItems={page.parentId === 'b0' ? 4 : 3} sx={{ flex: 1, minWidth: 0, textAlign: 'right' }} />
+      </ButtonBase>
+    )
+  }
+
+  // 세부 분류가 1개뿐이면 골라도 결과가 똑같아 의미 없는 선택지라 아예 안 보여줌 — 2026-12-24 피드백
+  if (page.subCategories.length <= 1) return null
+
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.25 }}>
+      {page.subCategories.map((sub) => (
+        <Box key={sub.id}>{renderSubCard(sub)}</Box>
+      ))}
     </Box>
   )
 }

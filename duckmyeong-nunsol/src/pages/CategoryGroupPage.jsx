@@ -205,16 +205,20 @@ const DEDUPE_WORD_BY_SOURCE_ID = { 40: '마이크로미터' }
 // 제목 옆 보조 설명: 원래는 세부 분류 수('세부 분류 N개')를 보여줬는데, 모든 1차 분류에서
 // '디지매틱+아날로그'로 통일함 (2026-12-21 피드백)
 // 나사게이지(b0)는 디지매틱·아날로그 구분이 없는 상품이라 이 보조 설명 자체를 안 보여줌 — 사장님 피드백(2026-12-23)
+// 핀/링/한계 게이지(c0)도 디지매틱(디지털) 제품이 없는 순수 기계식 게이지라 같은 이유로 안 보여줌(2026-12-24)
 const TITLE_BADGE_TEXT = '디지매틱+아날로그'
-const TITLE_BADGE_HIDDEN_SOURCE_IDS = new Set(['b0'])
+const TITLE_BADGE_HIDDEN_SOURCE_IDS = new Set(['b0', 'c0'])
 const getTitleBadgeText = (sourceId) => (TITLE_BADGE_HIDDEN_SOURCE_IDS.has(sourceId) ? '' : TITLE_BADGE_TEXT)
 
 // 사진 없이 보여줄 1차 분류: 나사게이지(b0)는 2차 카드마다 사진이 그 분류를 잘 대표하지 못해서 뺌 — 사장님 피드백(2026-12-23)
-const LEVEL2_IMAGE_HIDDEN_SOURCE_IDS = new Set(['b0'])
+// 핀/링/한계 게이지(c0)도 재질·용도로 쪼갠 가상 분류라 대표 사진이 없어서(소제목으로 묶는 표 레이아웃,
+// b0와 같은 방식) 뺌 — 2026-12-24 피드백
+const LEVEL2_IMAGE_HIDDEN_SOURCE_IDS = new Set(['b0', 'c0'])
 
 // 시리즈 코드·상품 수 보조 설명을 아예 안 보여줄 1차 분류: 나사게이지(b0, SHS)는 2차 카드에
 // 그 줄 자체를 넣지 말라는 사장님 피드백(2026-12-23) — 다른 1차 분류는 그대로 둠
-const LEVEL2_META_HIDDEN_SOURCE_IDS = new Set(['b0'])
+// 핀/링/한계 게이지(c0)도 같은 이유로 빼 달라는 피드백(2026-12-24)
+const LEVEL2_META_HIDDEN_SOURCE_IDS = new Set(['b0', 'c0'])
 
 // 2차 분류 카드 1장 (누르면 그 2차 분류 페이지로): 왼쪽 아이콘(팁 사진 있으면 그걸, 없으면 기존 대표 사진)
 // + 오른쪽에 이름과, 그 분류 상품 코드를 알면 시리즈 코드를, 모르면 상품 수를 보조 정보로 보여줌
@@ -239,7 +243,7 @@ const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, show
         px: 2,
         py: compact ? 0.75 : 1.5,
         border: '1px solid #E5E7EB',
-        borderRadius: 2,
+        borderRadius: 1,
         bgcolor: '#fff',
         textAlign: compact ? 'center' : 'left',
         transition: 'border-color .15s, background-color .15s, box-shadow .15s',
@@ -283,6 +287,47 @@ const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, show
     </ButtonBase>
   )
 }
+
+// 소제목(미터) 밑에서 한 분류(M)가 용도별로 더 나뉠 때 쓰는 카드: 세로 구분선으로 둘로 나눠
+// 왼쪽엔 분류 이름(M), 오른쪽엔 용도(플러그/링)를 같이 보여줌 — 사장님 의견으로 한 번 바꿨다가
+// '그 전 버전(PT 플러그/PT 링)으로 되돌려 달라는 피드백(2026-12-24)으로 복원
+const SplitLabelCard = ({ item, onSelect, splitLabel }) => (
+  <ButtonBase
+    onClick={onSelect}
+    sx={{
+      display: 'flex',
+      alignItems: 'stretch',
+      width: '100%',
+      minHeight: 44,
+      border: '1px solid #E5E7EB',
+      borderRadius: 1,
+      bgcolor: '#fff',
+      overflow: 'hidden',
+      transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+      '& .item-name': { transition: 'color .15s' },
+      '&:hover, &:focus-visible': {
+        borderColor: 'primary.main',
+        bgcolor: '#FFF9F5',
+        boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
+        '& .item-name': { color: 'primary.main' },
+      },
+    }}
+  >
+    {/* 헬리코일처럼 글자가 4자인 한글 분류명이 좁은 칸에서 한 글자씩 세로로 끊겨 보여서(2026-12-24 피드백)
+        왼쪽 칸 비율을 34%→42%로 넓히고 줄바꿈 없이 한 줄에 쓰이게 함 */}
+    <Box sx={{ flex: '0 0 42%', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 0.5 }}>
+      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 500, color: 'text.secondary', lineHeight: 1.4, whiteSpace: 'nowrap' }}>
+        {splitLabel.family}
+      </Typography>
+    </Box>
+    <Box sx={{ width: '1px', my: 1, bgcolor: '#E5E7EB' }} />
+    <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', px: 1 }}>
+      <Typography className="item-name" sx={{ fontSize: '0.9375rem', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+        {splitLabel.part}
+      </Typography>
+    </Box>
+  </ButtonBase>
+)
 
 // 2차 분류별 시리즈 코드. 외측 마이크로미터(40)는 시안 '시안 1 사본 130.jpg'에 적힌 값을 그대로 옮김.
 // 나머지(10·20·30·50·60·70·90)는 기존 사이트(mitutoyosquare.com)의 2차 분류 페이지를 직접 열어, 3차 분류
@@ -466,49 +511,83 @@ const LEVEL2_GRID_COLUMNS = { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1f
 // 카테고리 예시.png)로 원하는 배치를 보여줌: 표 형태로 각 그룹이 한 행을 이루고, 왼쪽에 소제목 칸을
 // 따로 두고, 오른쪽에 그 그룹의 카드들을 한 줄로 나열. 전체를 테두리 상자로 감싸고 행 사이는 구분선으로
 // 나눔 — 참고 이미지의 주황 막대는 빼고, 배경도 회색 톤이 더 자연스럽다는 피드백(2026-12-23)으로 바꿈
-const Level2GroupRow = ({ label, items, renderCard, isFirst, columns }) => (
+// 소제목(미터/관용 데이퍼 등)을 맨 위 한 줄에 나란히 두고, 그 밑에 각 소제목의 세부 카드를 세로로
+// 쌓는 '열(column)' 배치로 바꿈 — 가로로 5묶음이 늘어서 있던 걸 세로로 바꿔 달라는 피드백(2026-12-24)
+// 칸 너비가 내용(글자 길이)에 따라 들쭉날쭉해 보여서(2026-12-24 피드백) flex 대신 grid로 바꿔
+// 열 너비를 항상 똑같이 나눔
+// splitLabel.family가 같은 카드가 연달아 있으면(M|플러그, M|링) 한 줄에 묶고, 그 외엔 한 칸씩 묶어
+// 줄 단위 목록으로 바꿈 — 2026-12-24 피드백. 'PT 플러그/PT 링' 버전으로 되돌려 달라는 피드백(2026-12-24)
+// 으로, 분류 이름을 왼쪽에 한 번만 쓰던 방식(buildFamilyRows)은 빼고 이 짝짓기 방식으로 복원
+// 같은 그룹 안에 플러그/링 짝이 하나라도 있으면(관용 평행의 PF 등), 짝이 없는 카드(NPSM·NPSF — 링이
+// 없음)도 왼쪽 칸에만 놓고 오른쪽은 빈 칸으로 둬서 폭을 맞춤 — 2026-12-24 피드백
+const groupItemRows = (items) => {
+  const rows = []
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]
+    const next = items[i + 1]
+    if (item.splitLabel && next?.splitLabel && item.splitLabel.family === next.splitLabel.family) {
+      rows.push([item, next])
+      i += 1
+    } else {
+      rows.push([item])
+    }
+  }
+  // 짝이 없어도 splitLabel 카드(헬리코일처럼 그룹에 혼자뿐인 경우 포함)는 항상 왼쪽 절반 폭으로
+  // 두고 오른쪽을 비움 — 전체 폭으로 커지지 않게(2026-12-24 피드백)
+  return rows.map((row) => (row.length === 1 && row[0].splitLabel ? [row[0], null] : row))
+}
+
+const Level2GroupColumns = ({ groups, renderCard }) => (
   <Box
     sx={{
-      display: 'flex',
-      flexDirection: { xs: 'column', sm: 'row' },
-      alignItems: { xs: 'stretch', sm: 'center' },
-      gap: { xs: 1, sm: 2 },
       p: { xs: 1.5, md: 2 },
-      borderTop: isFirst ? 'none' : '1px solid #EEF0F2',
+      display: 'grid',
+      // minmax(0, 1fr): 카드 안 코드 글자가 길어서(관용 평행의 'NPSM'/'NPSF' 등) 칸이 밀리는 일 없이
+      // 모든 열 너비를 정확히 똑같이 나눔(2026-12-24 피드백)
+      gridTemplateColumns: {
+        xs: '1fr',
+        sm: `repeat(${Math.min(3, groups.length)}, minmax(0, 1fr))`,
+        md: `repeat(${groups.length}, minmax(0, 1fr))`,
+      },
+      gap: { xs: 2, md: 3 },
     }}
   >
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        flexShrink: 0,
-        width: { xs: 'auto', sm: 160, md: 180 },
-        px: 2,
-        py: 1.5,
-        borderRadius: 2,
-        bgcolor: '#F5F6F7',
-      }}
-    >
-      <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: 'text.primary', lineHeight: 1.4, wordBreak: 'keep-all' }}>
-        {label}
-      </Typography>
-    </Box>
-    {/* 카드 칸을 행마다 남은 폭에 맞춰 늘리면 그룹(행)마다 카드 개수가 달라 크기가 들쭉날쭉해 보여서
-        (2026-12-23 피드백) 고정 너비를 썼었는데, 이번엔 그룹 중 카드가 가장 많은 행(관용 평행 나사,
-        5개)을 기준으로 칸 수를 맞춰 그리드로 바꿈 — 카드가 가장 많은 행은 5칸이 정확히 꽉 차고, 다른
-        행은 같은 칸 크기를 그대로 쓰되 남는 칸은 비워 둠(늘리지 않음) — 2026-12-23 피드백 */}
-    <Box
-      sx={{
-        flex: 1,
-        display: 'grid',
-        gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: `repeat(${Math.min(3, columns)}, 1fr)`, md: `repeat(${columns}, 1fr)` },
-        gap: { xs: 1, md: 1.5 },
-      }}
-    >
-      {items.map((item) => (
-        <Box key={item.id}>{renderCard(item)}</Box>
-      ))}
-    </Box>
+    {groups.map((group, index) => (
+      <Box key={group.label ?? index} sx={{ minWidth: 0 }}>
+        {/* 소제목 칸 너비가 글자 길이에 맞춰 제각각이라(2026-12-24 피드백, 카드 가로 길이와 안 맞음)
+            inline-flex 대신 카드와 같은 열 너비(100%)로 맞춤 */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '100%',
+            px: 2,
+            py: 1.5,
+            mb: 1.5,
+            borderRadius: 1,
+            bgcolor: '#1E293B',
+          }}
+        >
+          <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#fff', lineHeight: 1.4, wordBreak: 'keep-all' }}>
+            {group.label}
+          </Typography>
+        </Box>
+        {/* M|플러그·M|링처럼 같은 분류(family)가 용도별로 나뉜 카드 둘은 세로로 쌓지 않고 한 줄에
+            나란히 보여줌(2026-12-24 피드백) — 그 외 카드는 그대로 한 줄씩 */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+          {groupItemRows(group.items).map((row, rowIndex) => (
+            <Box key={row[0]?.id ?? rowIndex} sx={{ display: 'flex', gap: 1 }}>
+              {row.map((item, itemIndex) => (
+                <Box key={item?.id ?? `empty-${rowIndex}-${itemIndex}`} sx={{ flex: 1, minWidth: 0 }}>
+                  {item ? renderCard(item) : null}
+                </Box>
+              ))}
+            </Box>
+          ))}
+        </Box>
+      </Box>
+    ))}
   </Box>
 )
 
@@ -538,7 +617,9 @@ const GroupProductSection = ({ status, allProducts }) => {
   }, [])
 
   // 필터 종류·옵션은 전체 상품 기준으로 정함
-  // 제조사는 실제 있는 값만, 나머지(측정범위·분해능·방수기능·데이터출력)는 그 사양을 가진 상품이 있을 때만 보여줌
+  // 선택지가 2개 이상 있어야 실제로 걸러볼 수 있어서(1개뿐이면 고를 게 없는 필터가 됨 — 나사게이지는
+  // 제조사가 SHS 하나뿐, 방수·출력도 전부 미방수/미출력 하나뿐이라 지금껏 이 세 필터가 무의미했음),
+  // 그럴 때만 필터로 보여줌 — 2026-12-24 피드백으로 나사게이지에 실제로 값이 갈리는 정도(규격)·재고를 더함
   const filters = useMemo(() => {
     const brands = [...new Set(allProducts.map((product) => product.brand).filter(Boolean))]
     const brandFilter = {
@@ -546,12 +627,26 @@ const GroupProductSection = ({ status, allProducts }) => {
       label: '제조사',
       options: brands.map((brand) => ({ value: brand, label: BRANDS.find((item) => item.id === brand)?.name ?? brand, logo: brand })),
     }
+    const stocks = [...new Set(allProducts.map((product) => product.stock).filter(Boolean))]
+    const stockFilter = {
+      key: 'stock',
+      label: '재고',
+      options: stocks.map((stock) => ({ value: stock, label: stock })),
+    }
+    const accuracies = [...new Set(allProducts.map((product) => product.accuracy).filter((value) => value && value !== '-'))]
+    // 정도(규격)가 12개 넘게 갈리면(예: 핀/링/한계게이지는 지름별 공차라 거의 다 다른 값이라 29개) 드롭다운이
+    // 오히려 복잡해지므로 2~12개로 적당히 갈릴 때만 필터로 보여줌 — 2026-12-24
+    const accuracyFilter = {
+      key: 'accuracy',
+      label: '정도',
+      options: accuracies.length <= 12 ? accuracies.sort().map((value) => ({ value, label: value })) : [],
+    }
     const staticFilters = Object.entries(STATIC_FILTER_DEFS).map(([key, def]) => ({
       key,
       label: def.label,
       options: def.options.filter((option) => allProducts.some((product) => product[key] === option.value)),
     }))
-    return [brandFilter, ...staticFilters].filter((filter) => filter.options.length > 0)
+    return [brandFilter, stockFilter, accuracyFilter, ...staticFilters].filter((filter) => filter.options.length >= 2)
   }, [allProducts])
 
   const filtered = useMemo(() => {
@@ -760,6 +855,9 @@ const CategoryGroupPage = ({ onHome }) => {
         {level2List.length > 0 ? (
           (() => {
             const renderCard = (item) => {
+              if (item.splitLabel) {
+                return <SplitLabelCard item={item} onSelect={() => navigate(`/category/${item.id}`)} splitLabel={item.splitLabel} />
+              }
               const Card = ICON_SOURCE_IDS.has(sourceId) ? IconGridCard : Level2Card
               return (
                 <Card
@@ -779,21 +877,7 @@ const CategoryGroupPage = ({ onHome }) => {
             // 카테고리 예시.png)의 표 배치로, 나머지는 기존 5열 그리드로 보여줌
             if (level2List.some((item) => item.groupLabel)) {
               const groups = buildLevel2Groups(level2List)
-              const columns = Math.max(...groups.map((group) => group.items.length))
-              return (
-                <Box sx={{ border: '1px solid #E5E7EB', borderRadius: 3 }}>
-                  {groups.map((group, index) => (
-                    <Level2GroupRow
-                      key={group.label ?? index}
-                      label={group.label}
-                      items={group.items}
-                      renderCard={renderCard}
-                      isFirst={index === 0}
-                      columns={columns}
-                    />
-                  ))}
-                </Box>
-              )
+              return <Level2GroupColumns groups={groups} renderCard={renderCard} />
             }
 
             return (
@@ -814,7 +898,8 @@ const CategoryGroupPage = ({ onHome }) => {
 
         {level2List.length > 0 && (
           <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: { xs: 5, md: 6 }, pb: 2, mb: 3, borderBottom: '1px solid #EEF0F2' }}>
+            {/* 카테고리 목록과 '전체 상품' 사이 간격을 줄여서 첫 화면에 상품이 더 보이게 함 — 2026-12-24 피드백 */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: { xs: 3, md: 3.5 }, pb: 2, mb: 2.5, borderBottom: '1px solid #EEF0F2' }}>
               <Box component="span" sx={{ width: 6, height: 26, bgcolor: 'primary.main', flexShrink: 0 }} />
               <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>
                 전체 상품

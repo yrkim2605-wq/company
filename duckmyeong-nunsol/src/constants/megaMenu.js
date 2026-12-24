@@ -105,8 +105,9 @@ export const LEVEL2_RENAME = {
 // 단종된 2차 분류: 목록에서 아예 뺌 (디지매틱 솔라형(3030)·다이얼 캘리퍼 게이지(60e0)는 상품이 없는
 // 채로 남아있었는데 단종됐다고 확인돼서 뺌 — 2026-12-17 피드백. 좌 나사게이지(b080)·휘트워드
 // 나사게이지(b090)도 실제 사이트에 상품이 등록돼 있지 않아 뺌 — 2026-12-23 피드백. 유니파이
-// 나사-MIL규격(b050)·GO/NO측 나사게이지(b060)도 실제 사이트에 등록된 상품이 없어 뺌 — 2026-12-23 피드백)
-const LEVEL2_DISCONTINUED = new Set(['3030', '60e0', 'b050', 'b060', 'b080', 'b090'])
+// 나사-MIL규격(b050)·GO/NO측 나사게이지(b060)도 실제 사이트에 등록된 상품이 없어 뺌 — 2026-12-23 피드백.
+// 한계 게이지(b0a0)는 상품이 14개 있지만 삭제하라는 사장님 피드백(2026-12-24)으로 뺌)
+const LEVEL2_DISCONTINUED = new Set(['3030', '60e0', 'b050', 'b060', 'b080', 'b090', 'b0a0'])
 
 // 3차 분류(세부 분류) 이름에 2차 분류 이름과 겹치는 글자가 있으면 빼서 안 보이게 함: 고객이 2차에서
 // 이미 그 분류를 눌러 들어왔으니 다시 안 보여줘도 됨 (예: '블레이드' 2차 분류 안의 3차 분류
@@ -169,8 +170,10 @@ export const stripRedundantSubName = (name, categoryTitle, categoryId) => {
 
 // 합쳐지는 분류(key) → 합쳐질 곳(value). 목록에서는 key가 사라지고 value 카드 하나로 보임
 //   - 디지매틱-표준외측(4010) + 표준 외측 마이크로미터(4030) → 표준외측 하나로
+//   - 핀/링/한계 게이지(c0)는 핀게이지 세트(c020)·단품(c030)·특수 세트/단품(c040) 세 분류를 재질·용도
+//     기준으로 다시 나눠 달라는 피드백(2026-12-24)으로, c030·c040을 c020에 합친 뒤 LEVEL2_SPLIT_INTO로 재분할
 // 실제 상품 데이터 병합은 hooks/useCategoryPage.js(LEVEL2_MERGE_SOURCES) 참고
-export const LEVEL2_MERGE_INTO = { '4030': '4010' }
+export const LEVEL2_MERGE_INTO = { '4030': '4010', c030: 'c020', c040: 'c020' }
 
 // LEVEL2_MERGE_INTO를 반대로 뒤집음: 합쳐질 곳(target) → 합쳐지는 분류 번호들
 export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((acc, [source, target]) => {
@@ -194,38 +197,158 @@ export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((ac
 // groupLabel: 쪼개진 칸들이 원래 한 분류였다는 걸 2차 목록에서 알아볼 수 있게, 묶어서 보여줄 소제목
 // (CategoryGroupPage의 buildLevel2Cells가 이 값이 같은 연속된 칸들 앞에 소제목 한 줄을 끼워 넣음) — 2026-12-23 피드백
 export const LEVEL2_SPLIT_INTO = {
+  // M(b010-m)을 플러그/링 카드 둘로 나눔(2026-12-24 피드백, 플러그는 암나사 검사용·링은 수나사
+  // 검사용이라 용도가 아예 달라 급수보다 먼저 구분). splitLabel이 있으면 카드에 'M | 플러그'처럼
+  // 세로 구분선으로 나뉜 두 칸을 보여줌(CategoryGroupPage의 SplitLabelCard). 1급·3급(b01070·b01080)은
+  // 원래 사이트에도 플러그/링이 안 나뉘어 하나로 등록돼 있고 실제 상품도 0개라 어느 쪽에도 안 넣고 뺌
+  // 3차 분류 이름에서 '플러그/'·'링/'까지 통째로 뗌: 이미 'M | 플러그' 카드를 눌러 들어왔으니
+  // 3차 목록에 또 '플러그'라고 반복해 보여줄 필요가 없음 — 2026-12-24 피드백
   b010: [
-    { id: 'b010-m', name: 'M', productCount: 261, subIds: ['b01010', 'b01020', 'b01030', 'b01040', 'b01070', 'b01080'], stripPrefixes: ['M 2급-', 'M나사-'], groupLabel: '미터' },
-    { id: 'b010-m-iso', name: 'M(ISO)', productCount: 46, subIds: ['b01050', 'b01060'], stripPrefixes: ['M 2급-'], groupLabel: '미터' },
+    {
+      id: 'b010-m-plug',
+      name: '플러그',
+      productCount: 147,
+      subIds: ['b01010', 'b01020'],
+      stripPrefixes: ['M 2급-플러그/M'],
+      groupLabel: '미터',
+      splitLabel: { family: 'M', part: '플러그' },
+    },
+    {
+      id: 'b010-m-ring',
+      name: '링',
+      productCount: 114,
+      subIds: ['b01030', 'b01040'],
+      stripPrefixes: ['M 2급-링/M'],
+      groupLabel: '미터',
+      splitLabel: { family: 'M', part: '링' },
+    },
+    // M(ISO)도 M과 같은 원리로 플러그/링 분할 카드 적용(2026-12-24 피드백)
+    { id: 'b010-m-iso-plug', name: '플러그', productCount: 31, subIds: ['b01050'], stripPrefixes: ['M 2급-플러그/'], groupLabel: '미터', splitLabel: { family: 'M(ISO)', part: '플러그' } },
+    { id: 'b010-m-iso-ring', name: '링', productCount: 15, subIds: ['b01060'], stripPrefixes: ['M 2급-링/'], groupLabel: '미터', splitLabel: { family: 'M(ISO)', part: '링' } },
   ],
+  // 유니파이·관용 데이퍼·관용 평행도 M과 같은 원리로 플러그/링 분할 카드 적용(2026-12-24 피드백).
+  // 플러그/링 짝이 없는 건(NPSM·NPSF — 플러그만 있음) 그대로 단일 카드로 둠
   b040: [
-    { id: 'b040-unc', name: 'UNC', productCount: 38, subIds: ['b04010', 'b04020', 'b040b0'], stripPrefixes: ['UNC나사-', 'UNC-'], groupLabel: '유니파이' },
-    { id: 'b040-unf', name: 'UNF', productCount: 39, subIds: ['b04030', 'b04040'], stripPrefixes: ['UNF나사-'], groupLabel: '유니파이' },
-    { id: 'b040-unef', name: 'UNEF', productCount: 23, subIds: ['b04050', 'b04060', 'b040c0'], stripPrefixes: ['UNEF나사-', 'UNEF-'], groupLabel: '유니파이' },
-    // 'UN나사-'만 지워서, UNS로 시작하는 이름('UNS나사-...')은 그대로 남겨 두 종류가 섞여 있음을 구분함
-    { id: 'b040-un', name: 'UN', productCount: 74, subIds: ['b04070', 'b04080', 'b04090', 'b040a0', 'b040d0'], stripPrefixes: ['UN나사-', 'UN-'], groupLabel: '유니파이' },
+    { id: 'b040-unc-plug', name: '플러그', productCount: 22, subIds: ['b04010'], stripPrefixes: ['UNC나사-2급-플러그/', 'UNC-2급-플러그/'], groupLabel: '유니파이', splitLabel: { family: 'UNC', part: '플러그' } },
+    { id: 'b040-unc-ring', name: '링', productCount: 16, subIds: ['b04020'], stripPrefixes: ['UNC나사-2급-링/', 'UNC-2급-링/'], groupLabel: '유니파이', splitLabel: { family: 'UNC', part: '링' } },
+    { id: 'b040-unf-plug', name: '플러그', productCount: 20, subIds: ['b04030'], stripPrefixes: ['UNF나사-2급-플러그/'], groupLabel: '유니파이', splitLabel: { family: 'UNF', part: '플러그' } },
+    { id: 'b040-unf-ring', name: '링', productCount: 19, subIds: ['b04040'], stripPrefixes: ['UNF나사-2급-링/'], groupLabel: '유니파이', splitLabel: { family: 'UNF', part: '링' } },
+    { id: 'b040-unef-plug', name: '플러그', productCount: 12, subIds: ['b04050'], stripPrefixes: ['UNEF나사-2급-플러그/', 'UNEF-2급-플러그/'], groupLabel: '유니파이', splitLabel: { family: 'UNEF', part: '플러그' } },
+    { id: 'b040-unef-ring', name: '링', productCount: 11, subIds: ['b04060'], stripPrefixes: ['UNEF나사-2급-링/', 'UNEF-2급-링/'], groupLabel: '유니파이', splitLabel: { family: 'UNEF', part: '링' } },
+    // 'UN나사-2급-플러그/'만 지워서, UNS로 시작하는 이름('UNS나사-...')은 그대로 남겨 두 종류가
+    // 섞여 있음을 구분함(UNS는 아직 고객이 모르는 정보라 안 지움)
+    { id: 'b040-un-plug', name: '플러그', productCount: 44, subIds: ['b04070', 'b04090'], stripPrefixes: ['UN나사-2급-플러그/', 'UN-2급-플러그/'], groupLabel: '유니파이', splitLabel: { family: 'UN', part: '플러그' } },
+    { id: 'b040-un-ring', name: '링', productCount: 30, subIds: ['b04080', 'b040a0'], stripPrefixes: ['UN나사-2급-링/', 'UN-2급-링/'], groupLabel: '유니파이', splitLabel: { family: 'UN', part: '링' } },
   ],
   b020: [
-    { id: 'b020-pt', name: 'PT', productCount: 22, subIds: ['b02010', 'b02020'], stripPrefixes: ['PT 관용 데이퍼-'], groupLabel: '관용 데이퍼' },
-    { id: 'b020-npt', name: 'NPT', productCount: 22, subIds: ['b02030', 'b02040'], stripPrefixes: ['NPT 관용 데이퍼-'], groupLabel: '관용 데이퍼' },
+    { id: 'b020-pt-plug', name: '플러그', productCount: 11, subIds: ['b02010'], stripPrefixes: ['PT 관용 데이퍼-플러그/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'PT', part: '플러그' } },
+    { id: 'b020-pt-ring', name: '링', productCount: 11, subIds: ['b02020'], stripPrefixes: ['PT 관용 데이퍼-링/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'PT', part: '링' } },
+    { id: 'b020-npt-plug', name: '플러그', productCount: 11, subIds: ['b02030'], stripPrefixes: ['NPT 관용 데이퍼-플러그/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'NPT', part: '플러그' } },
+    { id: 'b020-npt-ring', name: '링', productCount: 11, subIds: ['b02040'], stripPrefixes: ['NPT 관용 데이퍼-링/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'NPT', part: '링' } },
     // 실제 상품 데이터에 '테이퍼'로 잘못 적힌 것(b02060)도 같이 떼어 냄
-    { id: 'b020-nptf', name: 'NPTF', productCount: 3, subIds: ['b02050', 'b02060'], stripPrefixes: ['NPTF 관용 데이퍼-', 'NPTF 관용 테이퍼-'], groupLabel: '관용 데이퍼' },
-    // 플러그는 'Rc', 링은 'R'로 이름이 갈려 있어 접두사 둘 다 떼고 칸 이름은 'R/Rc'로 합쳐 보여줌
-    { id: 'b020-r', name: 'R/Rc', productCount: 3, subIds: ['b02070', 'b02080'], stripPrefixes: ['Rc 관용 데이퍼-', 'R 관용 데이퍼-'], groupLabel: '관용 데이퍼' },
+    { id: 'b020-nptf-plug', name: '플러그', productCount: 3, subIds: ['b02050'], stripPrefixes: ['NPTF 관용 데이퍼-플러그/', 'NPTF 관용 테이퍼-플러그/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'NPTF', part: '플러그' } },
+    { id: 'b020-nptf-ring', name: '링', productCount: 0, subIds: ['b02060'], stripPrefixes: ['NPTF 관용 데이퍼-링/', 'NPTF 관용 테이퍼-링/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'NPTF', part: '링' } },
+    // 플러그는 'Rc', 링은 'R'로 이름이 갈려 있어 접두사만 각각 떼고 칸 이름은 'R/Rc'로 통일
+    { id: 'b020-r-plug', name: '플러그', productCount: 3, subIds: ['b02070'], stripPrefixes: ['Rc 관용 데이퍼-플러그/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'R/Rc', part: '플러그' } },
+    { id: 'b020-r-ring', name: '링', productCount: 0, subIds: ['b02080'], stripPrefixes: ['R 관용 데이퍼-링/'], groupLabel: '관용 데이퍼', splitLabel: { family: 'R/Rc', part: '링' } },
   ],
   b030: [
-    { id: 'b030-pf', name: 'PF', productCount: 25, subIds: ['b03010', 'b03020'], stripPrefixes: ['PF 관용 평행-'], groupLabel: '관용 평행' },
-    { id: 'b030-g', name: 'G', productCount: 8, subIds: ['b03030', 'b03040'], stripPrefixes: ['G 관용 평행-'], groupLabel: '관용 평행' },
-    { id: 'b030-ps', name: 'PS', productCount: 2, subIds: ['b03050', 'b03060'], stripPrefixes: ['PS 관용 평행-'], groupLabel: '관용 평행' },
-    { id: 'b030-npsm', name: 'NPSM', productCount: 1, subIds: ['b03070'], stripPrefixes: ['NPSM 관용 평행-'], groupLabel: '관용 평행' },
-    { id: 'b030-npsf', name: 'NPSF', productCount: 1, subIds: ['b03080'], stripPrefixes: ['NPSF 관용 평행-'], groupLabel: '관용 평행' },
+    { id: 'b030-pf-plug', name: '플러그', productCount: 13, subIds: ['b03010'], stripPrefixes: ['PF 관용 평행-플러그/'], groupLabel: '관용 평행', splitLabel: { family: 'PF', part: '플러그' } },
+    { id: 'b030-pf-ring', name: '링', productCount: 12, subIds: ['b03020'], stripPrefixes: ['PF 관용 평행-링/'], groupLabel: '관용 평행', splitLabel: { family: 'PF', part: '링' } },
+    { id: 'b030-g-plug', name: '플러그', productCount: 8, subIds: ['b03030'], stripPrefixes: ['G 관용 평행-플러그/'], groupLabel: '관용 평행', splitLabel: { family: 'G', part: '플러그' } },
+    { id: 'b030-g-ring', name: '링', productCount: 0, subIds: ['b03040'], stripPrefixes: ['G 관용 평행-링/'], groupLabel: '관용 평행', splitLabel: { family: 'G', part: '링' } },
+    { id: 'b030-ps-plug', name: '플러그', productCount: 2, subIds: ['b03050'], stripPrefixes: ['PS 관용 평행-플러그/'], groupLabel: '관용 평행', splitLabel: { family: 'PS', part: '플러그' } },
+    { id: 'b030-ps-ring', name: '링', productCount: 0, subIds: ['b03060'], stripPrefixes: ['PS 관용 평행-링/'], groupLabel: '관용 평행', splitLabel: { family: 'PS', part: '링' } },
+    // NPSM·NPSF는 링 쪽 상품 자체가 없어 플러그 카드만 두되, 다른 카드들과 모양 통일을 위해
+    // 'NPSM | 플러그'처럼 분할 카드 모양은 그대로 씀(링 자리는 비워둠) — 2026-12-24 피드백
+    { id: 'b030-npsm', name: '플러그', productCount: 1, subIds: ['b03070'], stripPrefixes: ['NPSM 관용 평행-플러그/'], groupLabel: '관용 평행', splitLabel: { family: 'NPSM', part: '플러그' } },
+    { id: 'b030-npsf', name: '플러그', productCount: 1, subIds: ['b03080'], stripPrefixes: ['NPSF 관용 평행-플러그/'], groupLabel: '관용 평행', splitLabel: { family: 'NPSF', part: '플러그' } },
+  ],
+  // 핀/링/한계 게이지(c0) 2차 분류 재구성(2026-12-24 피드백, 참고 이미지 'SK 핀링한계게이지 2차카테고리.png'):
+  // 마스터 링 게이지(c010) 하나를 재질로 2칸(스틸 링/기타 링 게이지)으로 나눔. '링 게이지 세트'는
+  // 실제로 세트형 링 게이지 상품이 없어서(재고 0) 빼기로 함 — 2026-12-24 피드백
+  c010: [
+    { id: 'c010-steel', name: '스틸 링', productCount: 907, subIds: ['c01010', 'c01020', 'c01030'], groupLabel: '링 게이지' },
+    { id: 'c010-etc', name: '기타 링 게이지', productCount: 194, subIds: ['c01040', 'c01050'], groupLabel: '링 게이지' },
+  ],
+  // 핀게이지 세트(c020)·단품(c030)·특수 세트/단품(c040) 세 분류를 합친 뒤 재질·용도 기준 6칸으로 재분할.
+  // subIds는 세 분류 각각의 실제 3차 분류 번호(c02xx/c03xx/c04xx)를 그대로 가져다 씀(LEVEL2_MERGE_INTO로
+  // 먼저 합친 뒤 분할하므로 서로 다른 분류의 subId를 한 칸에 섞어도 됨). 초경·세라믹은 세트·단품 가리지 않고
+  // 재질별 칸으로, 나머지(표준·정밀·저스트공차·모듈 등 스틸 계열)는 세트 형태면 '핀 게이지 세트', 단품이면
+  // '스틸 핀'. 핀 바이스는 '관련 액세서리'로 따로 뺌. 스틸 핀 안에 일반 지름 시리즈와 전혀 다른 특수 공구
+  // (나사핀게이지·마모라인·센터홀·마스터교정핀)까지 섞여 3차 분류가 11개로 너무 많다는 피드백(2026-12-24)으로
+  // 이 4종류만 '특수 핀'으로 따로 떼어 스틸 핀은 7개로 줄임
+  c020: [
+    {
+      id: 'c020-steel',
+      name: '스틸 핀',
+      productCount: 3150,
+      subIds: ['c03010', 'c03020', 'c03050', 'c03070', 'c03080', 'c03090', 'c030a0'],
+      groupLabel: '핀 게이지',
+    },
+    { id: 'c020-tungsten', name: '초경 핀', productCount: 488, subIds: ['c03040', 'c02070', 'c04020'], groupLabel: '핀 게이지' },
+    { id: 'c020-ceramic', name: '세라믹 핀', productCount: 488, subIds: ['c03030', 'c02080', 'c04010'], groupLabel: '핀 게이지' },
+    {
+      id: 'c020-set',
+      name: '핀 게이지 세트',
+      productCount: 288,
+      subIds: ['c02010', 'c02020', 'c02030', 'c02040', 'c02050', 'c02060', 'c02090', 'c020a0', 'c04030', 'c04040', 'c04050', 'c04060'],
+      groupLabel: '핀 게이지',
+    },
+    {
+      id: 'c020-special',
+      name: '특수 핀',
+      productCount: 1011,
+      subIds: ['c04070', 'c04080', 'c04090', 'c040a0'],
+      groupLabel: '핀 게이지',
+    },
+    { id: 'c020-accessory', name: '관련 액세서리', productCount: 80, subIds: ['c03060'], groupLabel: '핀 게이지' },
+  ],
+  // 한계 게이지(c050)를 플러그형/링형/기타(볼갭 게이지·나사+핀 한계게이지)로 나눔. 전부 H7 공차뿐이라
+  // '공차 등급별' 칸은 만들지 않음(2026-12-24 참고 이미지 기준, 플러그/링/기타 3칸으로 단순화)
+  c050: [
+    {
+      id: 'c050-plug',
+      name: '한계 플러그',
+      productCount: 184,
+      subIds: ['c05010', 'c05020', 'c05030', 'c05040', 'c05050', 'c05060', 'c05070'],
+      groupLabel: '한계 게이지',
+    },
+    { id: 'c050-ring', name: '한계 링', productCount: 37, subIds: ['c050a0'], groupLabel: '한계 게이지' },
+    { id: 'c050-etc', name: '기타 한계 게이지', productCount: 112, subIds: ['c05080', 'c05090'], groupLabel: '한계 게이지' },
   ],
 }
 
+// 2차 분류 페이지 안의 3차 분류(세부 분류) 카드도 소제목으로 묶어 보여줄 때 씀(CategoryListPage의
+// SubCategoryArea가 씀). 나사게이지(b0) M(b010-m) 3차 분류가 지름 범위·급수가 뒤섞여 있었는데,
+// 플러그(암나사 검사용)·링(수나사 검사용)이 급수보다 먼저 구분돼야 한다는 피드백(2026-12-24)으로
+// 플러그/링을 소제목으로 묶음. 1급·3급(b01070·b01080)은 원래 사이트에도 플러그/링이 안 나뉘어
+// 하나로 등록돼 있어 '급수별'로 따로 묶음
+export const LEVEL3_SUBCATEGORY_GROUPS = {
+  'b010-m': {
+    b01010: '플러그',
+    b01020: '플러그',
+    b01030: '링',
+    b01040: '링',
+    b01070: '급수별',
+    b01080: '급수별',
+  },
+}
+
+// 2차 분류 표시 순서를 기존 쇼핑몰 순서(categoryTree.json 순서) 대신 바꿀 때 씀. 핀/링/한계 게이지(c0)는
+// 참고 이미지 순서대로 핀 게이지 → 링 게이지 → 한계 게이지로 보여 달라는 피드백(2026-12-24)으로 적용
+// (원래 categoryTree.json 순서는 c010 링·c020 핀세트·c030 핀단품·c040 핀특수·c050 한계)
+const LEVEL2_ORDER_OVERRIDE = { c0: ['c020', 'c010', 'c050'] }
+
 // 쪼개지지 않은 '진짜' 2차 분류인데도 2차 목록에서 다른 분류와 묶어 소제목을 보여주고 싶을 때 씀
 // (LEVEL2_SPLIT_INTO의 groupLabel과 같은 역할이지만, 이쪽은 분류를 안 쪼개고 그대로 둔 채로 묶기만 함)
-// 헬리코일(b070)·한계 게이지(b0a0)는 둘 다 일반 나사게이지와 다른 특수한 게이지라 묶어서 보여줌 — 2026-12-23 피드백
-const LEVEL2_EXTRA_GROUP_LABEL = { b070: '특수·한계 게이지', b0a0: '특수·한계 게이지' }
+// 헬리코일(b070)은 일반 나사게이지와 다른 특수한 게이지라 묶어서 보여줌 — 2026-12-23 피드백.
+// 한계 게이지(b0a0)는 삭제돼서(LEVEL2_DISCONTINUED) 소제목에도 '한계 게이지' 글자를 뺌 — 2026-12-24 피드백
+const LEVEL2_EXTRA_GROUP_LABEL = { b070: '특수' }
+
+// 헬리코일(b070)은 안 쪼개진 '진짜' 2차 분류지만, 다른 플러그/링 카드와 모양을 맞추려고(링이 없어
+// 플러그만) SplitLabelCard 모양으로 보여줌 — 2026-12-24 피드백
+const LEVEL2_SPLIT_LABEL = { b070: { family: '헬리코일', part: '플러그' } }
 
 // LEVEL2_SPLIT_INTO를 조회하기 쉽게 뒤집음: 쪼개져 나온 가상 분류 번호 → { sourceId: 원래 분류 번호, ...그 칸 정보 }
 export const LEVEL2_SPLIT_FROM = Object.entries(LEVEL2_SPLIT_INTO).reduce((acc, [sourceId, items]) => {
@@ -239,7 +362,9 @@ export const LEVEL2_SPLIT_FROM = Object.entries(LEVEL2_SPLIT_INTO).reduce((acc, 
 // 곳의 상품 수에 더해짐. 쪼개지는 분류는 빠지고, 그 자리에 LEVEL2_SPLIT_INTO의 가상 분류들이 대신 들어감)
 export const getLevel2Categories = (sourceId) => {
   const children = CATEGORY_TREE.find((level1) => level1.id === sourceId)?.children ?? []
-  return children
+  const order = LEVEL2_ORDER_OVERRIDE[sourceId]
+  const orderedChildren = order ? [...children].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : children
+  return orderedChildren
     .filter((child) => !LEVEL2_MERGE_INTO[child.id] && !LEVEL2_DISCONTINUED.has(child.id))
     .flatMap((child) => {
       if (LEVEL2_SPLIT_INTO[child.id]) {
@@ -249,6 +374,7 @@ export const getLevel2Categories = (sourceId) => {
           image: null,
           productCount: item.productCount,
           groupLabel: item.groupLabel,
+          splitLabel: item.splitLabel,
         }))
       }
       const mergedProductCount = (LEVEL2_MERGE_SOURCES[child.id] ?? []).reduce(
@@ -260,6 +386,7 @@ export const getLevel2Categories = (sourceId) => {
         name: LEVEL2_RENAME[child.id] ?? child.name,
         productCount: mergedProductCount,
         groupLabel: LEVEL2_EXTRA_GROUP_LABEL[child.id],
+        splitLabel: LEVEL2_SPLIT_LABEL[child.id],
       }
       if (BLANK_IMAGE_IDS.has(merged.id)) return [{ ...merged, image: null }]
       const localImage = getLevel2Image(merged.id)

@@ -19,10 +19,18 @@ const NO_MERGE_SOURCES = []
 
 // id 하나의 분류 페이지 데이터를 가져옴 (직접 손본 페이지가 있으면 그대로, 없으면 자동 수집 데이터 파일을 fetch)
 // base가 './'라서 index.html 기준 상대 경로로 불러옴 (GitHub Pages 하위 경로에서도 동작)
-// 쪼개진 가상 분류(megaMenu.js의 LEVEL2_SPLIT_FROM)면 원래 분류를 fetch한 뒤 그 칸만 잘라냄
+// 쪼개진 가상 분류(megaMenu.js의 LEVEL2_SPLIT_FROM)면 원래 분류를 fetch한 뒤 그 칸만 잘라냄.
+// 원래 분류가 다른 분류들과 합쳐진 곳(LEVEL2_MERGE_SOURCES)이기도 하면(예: 핀/링/한계 게이지 c020),
+// 합쳐지는 분류까지 같이 fetch해서 먼저 병합한 뒤에 쪼갬 — 안 그러면 합쳐지는 분류(c030·c040) 쪽
+// subId를 가진 상품이 통째로 빠짐
 const fetchPage = (id) => {
   const splitInfo = LEVEL2_SPLIT_FROM[id]
-  if (splitInfo) return fetchPage(splitInfo.sourceId).then((basePage) => splitCategoryPage(basePage, splitInfo))
+  if (splitInfo) {
+    const mergeSourceIds = LEVEL2_MERGE_SOURCES[splitInfo.sourceId] ?? NO_MERGE_SOURCES
+    return Promise.all([fetchPage(splitInfo.sourceId), ...mergeSourceIds.map(fetchPage)]).then(([base, ...extras]) =>
+      splitCategoryPage(extras.length > 0 ? mergeCategoryPages(base, extras) : base, splitInfo),
+    )
+  }
   const staticPage = CATEGORY_LIST_PAGES[id]
   if (staticPage) return Promise.resolve(staticPage)
   return fetch(`${import.meta.env.BASE_URL}data/categories/${id}.json`)
