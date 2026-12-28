@@ -110,7 +110,16 @@ export const LEVEL2_RENAME = {
 // 유니파이 나사-MIL규격(b050)은 한 번 같은 이유로 뺐었는데, UNJC/UNJF/UNJEF/UNJ로 쪼개서
 // 유니파이-ANSI 밑에 '유니파이-MIL' 테마로 따로 보여 달라는 피드백(2026-12-24)으로 되살려
 // LEVEL2_SPLIT_INTO.b050으로 옮김 — 상품은 아직 0개)
-const LEVEL2_DISCONTINUED = new Set(['3030', '60e0', 'b060', 'b080', 'b090', 'b0a0'])
+// 내측/보어 측정(60)은 사장님 레퍼런스가 468·568·368·145/345 네 칸까지만 그려져 있고(시간이 없어서
+// 511=보어 게이지는 못 그렸을 뿐, 5번째 칸으로 넣어 달라고 확인함) 그 뒤는 레퍼런스 범위 밖이라는
+// 피드백(2026-12-28)으로, 레퍼런스에 없는 나머지 2차 분류(핀홀형 6050·내측 연장 마이크로미터 60b0·
+// 싱글로드형 60c0·내경측정-기타제품 60f0·홀 테스트-악세서리 60g0·보어 게이지-악세서리 60h0·마이크로미터
+// 부속품 60i0)를 목록에서 뺌. 177(마스터링·셋팅 링, 60d0)은 여기서 빼는 대신 LEVEL2_MERGE_INTO로
+// 6060·6090에 합쳐서 각 칸 4번째 줄로 보여줌(그 피드백 받고 다시 확인된 레퍼런스 내용이라 — 2026-12-28)
+const LEVEL2_DISCONTINUED = new Set([
+  '3030', '60e0', 'b060', 'b080', 'b090', 'b0a0',
+  '6050', '60b0', '60c0', '60f0', '60g0', '60h0', '60i0',
+])
 
 // 3차 분류(세부 분류) 이름에 2차 분류 이름과 겹치는 글자가 있으면 빼서 안 보이게 함: 고객이 2차에서
 // 이미 그 분류를 눌러 들어왔으니 다시 안 보여줘도 됨 (예: '블레이드' 2차 분류 안의 3차 분류
@@ -176,11 +185,32 @@ export const stripRedundantSubName = (name, categoryTitle, categoryId) => {
 //   - 핀/링/한계 게이지(c0)는 핀게이지 세트(c020)·단품(c030)·특수 세트/단품(c040) 세 분류를 재질·용도
 //     기준으로 다시 나눠 달라는 피드백(2026-12-24)으로, c030·c040을 c020에 합친 뒤 LEVEL2_SPLIT_INTO로 재분할
 // 실제 상품 데이터 병합은 hooks/useCategoryPage.js(LEVEL2_MERGE_SOURCES) 참고
-export const LEVEL2_MERGE_INTO = { '4030': '4010', c030: 'c020', c040: 'c020' }
+// 내측/보어 측정(60) 2차 분류 재구성(2026-12-28 피드백, 참고 이미지 '내측보어 사장님.png'): 468(홀 테스터
+//   3점식)·568(보어매틱 3점식)·368(홀 테스터 2,3점식)·145/345(내측 마이크로)·511(보어 게이지, 사장님이
+//   시간이 없어 그리진 못했지만 같은 4칸 구조라 같이 넣은 다섯 번째 묶음) 다섯 묶음으로 보여 달라는 요청.
+//   368은 표준형(6070)·경제형(6080) 두 분류가 나뉘어 있던 걸 하나로 합친 뒤 재분할, 511도 표준형(6010)·
+//   블라인드형(6020)·숏레그형(6030)·마이크로헤드형(6040) 네 분류를 하나로 합친 뒤 재분할(핀홀형 6050/526은
+//   시리즈가 달라 이 묶음엔 안 넣음 — LEVEL2_SPLIT_INTO 참고)
+export const LEVEL2_MERGE_INTO = {
+  '4030': '4010',
+  c030: 'c020',
+  c040: 'c020',
+  '6080': '6070',
+  '6020': '6010',
+  '6030': '6010',
+  '6040': '6010',
+  // 177(마스터링·셋팅 링, 60d0)은 사장님 레퍼런스에서 468·568 두 칸 모두의 4번째 줄로 쓰여서, 한 분류가
+  // 서로 다른 두 칸에 나눠 들어가야 함 — 값을 배열로 둬서 여러 target에 동시에 합쳐지게 함(2026-12-28)
+  '60d0': ['6060', '6090'],
+}
 
-// LEVEL2_MERGE_INTO를 반대로 뒤집음: 합쳐질 곳(target) → 합쳐지는 분류 번호들
+// LEVEL2_MERGE_INTO를 반대로 뒤집음: 합쳐질 곳(target) → 합쳐지는 분류 번호들. target이 배열이면(60d0처럼
+// 여러 칸에 동시에 합쳐지는 경우) 그 각각에 다 등록함
 export const LEVEL2_MERGE_SOURCES = Object.entries(LEVEL2_MERGE_INTO).reduce((acc, [source, target]) => {
-  acc[target] = [...(acc[target] ?? []), source]
+  const targets = Array.isArray(target) ? target : [target]
+  targets.forEach((oneTarget) => {
+    acc[oneTarget] = [...(acc[oneTarget] ?? []), source]
+  })
   return acc
 }, {})
 
@@ -341,6 +371,46 @@ export const LEVEL2_SPLIT_INTO = {
     { id: 'c050-ring', name: '한계 링', productCount: 37, subIds: ['c050a0'], groupLabel: '한계 게이지' },
     { id: 'c050-etc', name: '기타 한계 게이지', productCount: 112, subIds: ['c05080', 'c05090'], groupLabel: '한계 게이지' },
   ],
+  // 내측/보어 측정(60) 재구성(2026-12-28, '내측보어 사장님.png' 참고). 실제 상품 데이터의 subCategories
+  // 이름(606010~609030 등)이 이미 사장님 시안의 줄 구분(TiN코팅팁/헤드일체 세트/헤드분리 세트 등)과
+  // 정확히 일치해서, subId 추측 없이 그대로 가져다 씀
+  // fullRow: true는 레퍼런스처럼 사진이 있는 세부 분류는 한 줄에 하나씩만 보여 달라는 피드백(2026-12-28).
+  // seriesLabel(468·568만 있음)·featureLabel(368·145/345만 있음)은 레퍼런스 칸 안 글자(디지매틱/TiN팁,IP65
+  // 등)를 그대로 옮긴 것 — 사장님 레퍼런스 그대로 보여 달라는 피드백(2026-12-28)으로 추가
+  // 177(마스터링·셋팅 링, 60d0)은 사장님 레퍼런스에서 468·568 각 칸의 4번째 줄(영점교정용 액세서리)이라,
+  // LEVEL2_MERGE_INTO로 60d0을 6060·6090 둘 다에 합친 뒤 각 칸 쪽 subId만 따로 떼서 4번째 항목으로 넣음
+  // — 2026-12-28 피드백("177-셋팅링, 마스터링-(+)공차 칸이 안 보이네")으로 되살림
+  '6060': [
+    { id: '6060-tip', name: 'TiN팁, IP65', productCount: 21, subIds: ['606010'], groupLabel: '홀 테스터(468)-3점식', fullRow: true, seriesLabel: '디지매틱' },
+    { id: '6060-headset', name: '헤드일체형', productCount: 5, subIds: ['606020'], groupLabel: '홀 테스터(468)-3점식', fullRow: true, seriesLabel: '디지매틱세트' },
+    { id: '6060-headsep', name: '헤드분리형', productCount: 5, subIds: ['606030'], groupLabel: '홀 테스터(468)-3점식', fullRow: true, seriesLabel: '디지매틱-세트' },
+    { id: '6060-setting', name: '스틸-영점교정', productCount: 64, subIds: ['60d020', '60d030'], groupLabel: '홀 테스터(468)-3점식', fullRow: true, seriesLabel: '177-셋팅링' },
+  ],
+  '6090': [
+    { id: '6090-tip', name: 'TiN팁,스냅식', productCount: 15, subIds: ['609010'], groupLabel: '보어매틱(568)-3점식', fullRow: true, seriesLabel: '보어매틱' },
+    { id: '6090-headset', name: '헤드일체형', productCount: 6, subIds: ['609020'], groupLabel: '보어매틱(568)-3점식', fullRow: true, seriesLabel: '보어매틱세트' },
+    { id: '6090-headsep', name: '헤드분리형', productCount: 8, subIds: ['609030'], groupLabel: '보어매틱(568)-3점식', fullRow: true, seriesLabel: '보어매틱세트' },
+    { id: '6090-mastering', name: '스틸-영점교정', productCount: 34, subIds: ['60d010'], groupLabel: '보어매틱(568)-3점식', fullRow: true, seriesLabel: '마스터링-(+)공차' },
+  ],
+  // 표준형(607020)·표준세트(607030)·경제표준(607010+608010, 2점식·3점식 공구강팁 통합)·경제표준세트
+  // (608020) 4칸. 경제형(6080)을 표준형(6070)에 합친 뒤 재분할(LEVEL2_MERGE_INTO 참고)
+  '6070': [
+    { id: '6070-std', name: '표준', productCount: 21, subIds: ['607020'], groupLabel: '홀 테스터(368)-2,3점식', fullRow: true, featureLabel: 'TiN팁' },
+    { id: '6070-std-set', name: '표준세트', productCount: 5, subIds: ['607030'], groupLabel: '홀 테스터(368)-2,3점식', fullRow: true, featureLabel: '헤드일체형' },
+    { id: '6070-eco', name: '경제표준', productCount: 23, subIds: ['607010', '608010'], groupLabel: '홀 테스터(368)-2,3점식', fullRow: true, featureLabel: '공구강팁' },
+    { id: '6070-eco-set', name: '경제표준세트', productCount: 6, subIds: ['608020'], groupLabel: '홀 테스터(368)-2,3점식', fullRow: true, featureLabel: '공구강팁' },
+  ],
+  // 145(표준형)·345(디지매틱형) 둘뿐이라 쪼개는 건 아니고 순서만 사장님 시안대로(145 먼저) 바꾸고 이름 앞에
+  // 코드 번호를 붙임
+  '60a0': [
+    { id: '60a0-145', name: '145-표준', productCount: 20, subIds: ['60a020'], groupLabel: '내측 마이크로(145/345)', fullRow: true, featureLabel: '캘리퍼식' },
+    { id: '60a0-345', name: '345-디지매틱', productCount: 2, subIds: ['60a010'], groupLabel: '내측 마이크로(145/345)', fullRow: true, featureLabel: '캘리퍼식' },
+  ],
+  // 보어 게이지(511, 다이얼식): 사장님 레퍼런스엔 없던 칸이라(레퍼런스는 468·568·368·145/345 네 칸까지만),
+  // 사장님 확인 전까지는 칸(소제목)만 두고 안쪽 세부 분류(표준형·블라인드형·숏레그형·마이크로헤드형)는
+  // 보여주지 않음 — 2026-12-28 피드백. 실제 분류 정의는 다시 쓰기 쉽게 주석으로만 남겨둠:
+  // 표준형(6010, 29개)·블라인드형(6020, 9개)·숏레그형(6030, 12개)·마이크로헤드형(6040, 18개)
+  '6010': [{ id: '6010-placeholder', groupLabel: '보어 게이지(511)', isPlaceholder: true }],
 }
 
 // 2차 분류 페이지 안의 3차 분류(세부 분류) 카드도 소제목으로 묶어 보여줄 때 씀(CategoryListPage의
@@ -369,6 +439,13 @@ export const LEVEL3_SUBCATEGORY_GROUPS = {
 const LEVEL2_ORDER_OVERRIDE = {
   c0: ['c020', 'c010', 'c050'],
   b0: ['b010', 'b070', 'b020', 'b030', 'b040', 'b050', 'b060', 'b080', 'b090', 'b0a0'],
+  // 내측/보어 측정(60): 468·568·368·145/345·511·177 순으로 앞에 몰고, 나머지(연장 마이크로미터·싱글로드형·
+  // 핀홀형·악세서리류)는 원래 순서 그대로 뒤에 둠. 합쳐지는 분류(6080·6020·6030·6040)도 목록엔 안 보이지만
+  // 순서 배열엔 꼭 넣어야 함(안 그러면 나머지가 전부 맨 앞으로 밀림 — LEVEL2_ORDER_OVERRIDE 주석 참고)
+  '60': [
+    '6060', '6090', '6070', '6080', '60a0', '6010', '6020', '6030', '6040', '60d0',
+    '6050', '60b0', '60c0', '60e0', '60f0', '60g0', '60h0', '60i0',
+  ],
 }
 
 // 쪼개지지 않은 '진짜' 2차 분류인데도 2차 목록에서 다른 분류와 묶어 소제목을 보여주고 싶을 때 씀
@@ -460,6 +537,10 @@ export const getLevel2Categories = (sourceId) => {
           groupLabel: item.groupLabel,
           columnGroup: item.columnGroup,
           splitLabel: item.splitLabel,
+          isPlaceholder: item.isPlaceholder,
+          fullRow: item.fullRow,
+          seriesLabel: item.seriesLabel,
+          featureLabel: item.featureLabel,
         }))
       }
       const mergedProductCount = (LEVEL2_MERGE_SOURCES[child.id] ?? []).reduce(

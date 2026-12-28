@@ -410,8 +410,10 @@ const CategoryList = ({ page, onHome }) => {
 
 const CategoryListPage = ({ onHome }) => {
   const { listId } = useParams()
-  // 2개 분류를 1개로 합친 뒤에도 옛 주소(합쳐지기 전 번호)로 들어오면 합쳐진 곳으로 보냄
-  const mergeTarget = LEVEL2_MERGE_INTO[listId]
+  // 2개 분류를 1개로 합친 뒤에도 옛 주소(합쳐지기 전 번호)로 들어오면 합쳐진 곳으로 보냄. 177(60d0)처럼
+  // 두 곳에 동시에 합쳐진 경우(LEVEL2_MERGE_INTO 값이 배열)는 그중 첫 번째로 보냄
+  const mergeTargetRaw = LEVEL2_MERGE_INTO[listId]
+  const mergeTarget = Array.isArray(mergeTargetRaw) ? mergeTargetRaw[0] : mergeTargetRaw
   const { status, page } = useCategoryPage(mergeTarget ?? listId)
 
   if (mergeTarget) return <Navigate to={`/category/${mergeTarget}`} replace />

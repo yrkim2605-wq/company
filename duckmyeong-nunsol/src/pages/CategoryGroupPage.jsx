@@ -11,12 +11,13 @@ import CategoryCards from '../components/home/CategoryCards'
 import SeriesCode from '../components/common/SeriesCode'
 import SmallSelect from '../components/common/SmallSelect'
 import { PAGE_SIZE_OPTIONS, SORT_OPTIONS } from '../constants/categoryList'
-import { getIconImage, getSecondaryTipImage, getTipImage } from '../constants/categoryTipImages'
+import { getIconImage, getSecondaryTipImage } from '../constants/categoryTipImages'
 import { MEGA_MENU_CATEGORIES, getLevel2Categories } from '../constants/megaMenu'
 import { BRANDS, COMPANY_INFO } from '../constants/siteData'
 import useCategoryGroupProducts from '../hooks/useCategoryGroupProducts'
 import usePageTitle from '../hooks/usePageTitle'
 import { buildLevel2Columns } from '../utils/categoryPage'
+import { getRangeText } from '../utils/productSpecs'
 
 const LINE = '1px solid #D1D5DB'
 const THUMB_SIZE = 64 // 2차 분류 카드 왼쪽 아이콘 크기
@@ -198,8 +199,149 @@ const LEVEL2_META_HIDDEN_SOURCE_IDS = new Set(['b0', 'c0'])
 // 사진도 보조 설명도 없는 칸(나사게이지)은 이름 한 줄만 남아 기존 높이(84)가 과하게 비어 보여서, 그때만
 // 카드를 낮춤 — 미터·관용 데이퍼·관용 평행까지 소제목으로 묶으면서 줄 수가 늘어나 화면 아래쪽(특수·한계
 // 게이지)이 화면 밖으로 밀려난다는 지적(2026-12-23)으로 한 번 더 낮춤(52→44)
-const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, showMeta = true }) => {
+// 내측/보어 측정(60) 세부 분류 사진 확대·크롭 설정 — 사진 파일을 직접 잘라내지 말고 화면에서만
+// background-size·position으로 확대/크롭해 달라는 피드백(2026-12-28)으로, 기본값(20% 확대·가운데)
+// 외에 따로 더 키우거나(보어매틱세트 헤드일체형) 사진 아래 상품코드 글자를 가려야 하는(디지매틱세트
+// 둘) 칸만 여기서 따로 지정함
+const IMAGE_ZOOM_OVERRIDE = {
+  // 사진 아래 여백 없이 네모칸 바닥에 붙어 보인다는 피드백(2026-12-28)으로, 실제 사진 픽셀을
+  // 찍어서 상자 내용물이 끝나는 지점·상품코드 글자가 시작하는 지점을 다시 재서 위치·크기를 맞춤
+  '6060-headset': { size: '156%', position: 'center 40%' },
+  '6060-headsep': { size: '162%', position: 'center 39%' },
+  '6090-headset': { size: '150%', position: 'center' },
+  '6090-headsep': { size: '140%', position: 'center' },
+  '6070-eco-set': { size: '150%', position: 'center' },
+  // 세로로 돌린 디지매틱(468-161-vert) 사진은 세워진 공구가 사진 위아래 거의 끝까지 차 있어서,
+  // 기본값(120%)만큼 확대하면 위아래 여백이 없어져 붙어 보임 — 확대하지 않고 원본 그대로 보여줘야
+  // 위아래 여백이 생김
+  '6060-tip': { size: '100%', position: 'center' },
+  // 보어매틱(TiN팁,스냅식) 사진을 30% 더 키워 달라는 피드백(2026-12-28)
+  '6090-tip': { size: '150%', position: 'center' },
+  // 177-셋팅링·마스터링-(+)공차는 여러 상품이 한 사진에 같이 있던 걸 제일 큰 상품 하나만 꽉 차게
+  // 미리 크롭해 둔 전용 파일(177-300-crop·177-220-SK-crop)이라 여유 여백이 거의 없음 — 기본값(120%)
+  // 만큼 더 확대하면 링 자체가 칸 밖으로 잘려 보여서, 추가 확대 없이 원본(크롭본) 그대로 보여줌
+  '6060-setting': { size: '100%', position: 'center' },
+  '6090-mastering': { size: '100%', position: 'center' },
+}
+
+const Level2Card = ({ item, onSelect, displayName, codes, range, showImage = true, showMeta = true }) => {
   const compact = !showImage && !showMeta
+  // fullRow 카드(사진이 있는 내측/보어 측정(60) 세부 분류)는 사장님 레퍼런스처럼 이미지·이름·스펙 사이에
+  // 칸 구분선이 있는 표 모양으로 보여 달라는 피드백(2026-12-28)
+  const divided = Boolean(item.fullRow)
+  const hasImage = showImage && Boolean(getIconImage(item.id) ?? item.image)
+
+  if (divided) {
+    // 사장님 레퍼런스 칸 글자 그대로: seriesLabel(468·568)이나 featureLabel(368·145/345) 둘 중 있는
+    // 걸 이름 밑 줄로, 그 아래 전체 측정범위(range)를 보여줌. 상품 코드는 레퍼런스에 없어서 안 보여줌
+    // (showMeta·codes 무시). 가로 구분선이 이미지 칸까지 안 이어지고 끊겨 보인다는 피드백(2026-12-28)
+    // 으로, 텍스트 칸 안에서만 선을 긋던 방식 대신 grid로 이미지·텍스트를 한 표로 묶어서 가로선이
+    // 칸 전체 너비를 가로지르게 함(이미지는 세로로 전체 줄에 걸쳐 하나만, rowSpan으로 차지)
+    const lines = [item.seriesLabel ?? displayName, item.seriesLabel ? displayName : item.featureLabel, range].filter(Boolean)
+    // 이미지를 30% 더 크게(2026-12-28 피드백) — 이 칸(내측/보어 측정(60))에만 적용, 다른 카드의
+    // THUMB_SIZE는 그대로 둠. 네모칸(이미지 칸 자체) 크기는 안 바뀌고 사진만 더 키워 달라는
+    // 피드백(2026-12-28)으로, 칸 크기(dividedThumbSize)는 고정. 사진 파일을 직접 잘라내는 방식은
+    // 싫다는 피드백(2026-12-28, 디지매틱세트 건)으로, <img>를 확대해 overflow:hidden으로 자르던
+    // 방식 대신 배경 이미지(background-size·position)로 바꿔 원본 파일은 그대로 두고 화면에서만
+    // 확대/크롭함 — 사진 아래 상품코드 글자가 찍힌 경우도 이 방식으로 화면에서만 가려서 보여줌
+    const dividedThumbSize = Math.round(THUMB_SIZE * 1.3)
+    const imgZoom = IMAGE_ZOOM_OVERRIDE[item.id] ?? { size: '120%', position: 'center' }
+    return (
+      <ButtonBase
+        onClick={onSelect}
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: hasImage ? `${dividedThumbSize + 32}px 1fr` : '1fr',
+          // MUI ButtonBase 기본값(align-items:center)이 grid에도 남아서, 이미지 칸 세로 구분선이
+          // 카드 전체 높이까지 안 닿고 가운데만 짧게 보이는 문제가 있어 stretch로 덮어씀
+          alignItems: 'stretch',
+          width: '100%',
+          minWidth: 0,
+          border: '1px solid #E5E7EB',
+          borderRadius: 1,
+          bgcolor: '#fff',
+          textAlign: 'left',
+          transition: 'border-color .15s, background-color .15s, box-shadow .15s',
+          '& .item-name': { transition: 'color .15s' },
+          '&:hover, &:focus-visible': {
+            borderColor: 'primary.main',
+            bgcolor: '#FFF9F5',
+            boxShadow: '0 4px 12px rgba(242,106,27,0.12)',
+            '& .item-name': { color: 'primary.main' },
+          },
+        }}
+      >
+        {hasImage && (
+          <Box
+            sx={{
+              gridColumn: 1,
+              gridRow: `1 / span ${lines.length}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              px: 1.5,
+              borderRight: '1px solid #E5E7EB',
+            }}
+          >
+            <Box
+              role="img"
+              aria-label=""
+              sx={{
+                width: dividedThumbSize,
+                height: dividedThumbSize,
+                borderRadius: 1.5,
+                bgcolor: '#fff',
+                backgroundImage: `url(${getIconImage(item.id) ?? item.image})`,
+                backgroundSize: imgZoom.size,
+                backgroundPosition: imgZoom.position,
+                backgroundRepeat: 'no-repeat',
+              }}
+            />
+          </Box>
+        )}
+        {lines.map((text, index) => (
+          <Box
+            key={index}
+            sx={{
+              gridColumn: hasImage ? 2 : 1,
+              gridRow: index + 1,
+              display: 'flex',
+              alignItems: 'center',
+              px: 0.75,
+              py: 0.5,
+            }}
+          >
+            <Typography
+              className={index === 0 ? 'item-name' : undefined}
+              sx={{
+                // '마스터링-(+)공차'처럼 글자가 긴 1번째 줄이 한 줄에 안 들어가고 줄바꿈돼 칸 높이가
+                // 달라지는 문제로, 폭을 넓히는 대신 글자를 살짝 줄여 맞춤(2026-12-28 피드백) — 칸(네모칸)
+                // 크기는 그대로 두고 사진만 확대해 달라는 피드백으로 글자 칸 폭은 안 바뀌어 그대로 둠
+                // 글자가 너무 굵고 1번째 줄만 색이 달라서 눈에 띈다는 피드백(2026-12-28)으로
+                // 굵기를 낮추고 전부 검은색으로 통일
+                fontSize: '0.8125rem',
+                fontWeight: index === 0 ? 600 : 400,
+                color: '#000',
+                lineHeight: 1.4,
+                wordBreak: 'keep-all',
+              }}
+            >
+              {text}
+            </Typography>
+          </Box>
+        ))}
+        {/* 줄 사이 가로 구분선: 이미지 칸까지 넘어가지 않고 텍스트 칸 너비(끝까지)만 꽉 채움 — 패딩
+            때문에 양 끝이 뜨지 않게 선은 텍스트 칸 자체에, 글자는 그 안쪽에 따로 패딩을 둬서 맞춤 */}
+        {lines.slice(0, -1).map((_, index) => (
+          <Box
+            key={`divider-${index}`}
+            sx={{ gridColumn: hasImage ? 2 : 1, gridRow: index + 1, alignSelf: 'end', borderBottom: '1px solid #EEF0F2' }}
+          />
+        ))}
+      </ButtonBase>
+    )
+  }
+
   return (
     <ButtonBase
       onClick={onSelect}
@@ -228,19 +370,12 @@ const Level2Card = ({ item, onSelect, displayName, codes, showImage = true, show
         },
       }}
     >
-      {showImage && (
+      {hasImage && (
         <Box
           component="img"
-          src={getTipImage(item.id) ?? item.image}
+          src={getIconImage(item.id) ?? item.image}
           alt=""
-          sx={{
-            width: THUMB_SIZE,
-            height: THUMB_SIZE,
-            flexShrink: 0,
-            objectFit: 'contain',
-            borderRadius: 1.5,
-            bgcolor: '#fff',
-          }}
+          sx={{ width: THUMB_SIZE, height: THUMB_SIZE, flexShrink: 0, objectFit: 'contain', borderRadius: 1.5, bgcolor: '#fff' }}
         />
       )}
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -528,7 +663,9 @@ const groupItemRows = (items) => {
     const item = items[i]
     const next = items[i + 1]
     const sameFamily = item.splitLabel && next?.splitLabel && item.splitLabel.family === next.splitLabel.family
-    const bothPlain = !item.splitLabel && !next?.splitLabel && next
+    // fullRow(이미지가 있는 내측/보어 측정(60) 세부 분류처럼 한 줄에 하나씩만 보여 달라는 피드백,
+    // 2026-12-28)가 붙은 카드는 둘씩 짝짓지 않음
+    const bothPlain = !item.splitLabel && !next?.splitLabel && next && !item.fullRow && !next?.fullRow
     if (sameFamily || bothPlain) {
       rows.push([item, next])
       i += 1
@@ -545,7 +682,12 @@ const groupItemRows = (items) => {
 
 // 소제목(그룹) 하나를 그 밑의 카드들과 함께 보여줌. 한 칸(열) 안에 소제목이 여러 개 쌓일 수 있어서
 // (유니파이-ANSI 밑에 유니파이-MIL처럼, columnGroup이 같은 경우) Level2GroupColumns에서 블록 단위로 씀
-const Level2GroupBlock = ({ block, renderCard }) => (
+const Level2GroupBlock = ({ block, renderCard }) => {
+  // 내측/보어 측정(60) 소제목 칸: 배경이 너무 진하다는 사장님 피드백(2026-12-28)으로 밝은 슬레이트
+  // 회색(그래도 진하다고 해서 한 번 더 연하게)으로 바꿈 — 배경이 밝아져서 흰 글자 대신 얇은 검은
+  // 글자로 바꿔 달라는 피드백까지 반영. 나사게이지·SK 핀/링/한계 게이지는 기존 진한 남색·흰 글자 그대로 둠
+  const isLight = block.items.some((item) => item.fullRow || item.isPlaceholder)
+  return (
   <Box sx={{ minWidth: 0 }}>
     {/* 소제목 칸 너비가 글자 길이에 맞춰 제각각이라(2026-12-24 피드백, 카드 가로 길이와 안 맞음)
         inline-flex 대신 카드와 같은 열 너비(100%)로 맞춤 */}
@@ -559,10 +701,11 @@ const Level2GroupBlock = ({ block, renderCard }) => (
         py: 1.5,
         mb: 1.5,
         borderRadius: 1,
-        bgcolor: '#1E293B',
+        // 여전히 진하다는 피드백(2026-12-28)으로 훨씬 더 연한 회색으로 바꿈
+        bgcolor: isLight ? '#E2E8F0' : '#1E293B',
       }}
     >
-      <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700, color: '#fff', lineHeight: 1.4, wordBreak: 'keep-all' }}>
+      <Typography sx={{ fontSize: '0.9375rem', fontWeight: isLight ? 500 : 700, color: isLight ? '#000' : '#fff', lineHeight: 1.4, wordBreak: 'keep-all' }}>
         {block.label}
       </Typography>
     </Box>
@@ -570,7 +713,17 @@ const Level2GroupBlock = ({ block, renderCard }) => (
         나란히 보여줌(2026-12-24 피드백) — 그 외 카드는 그대로 한 줄씩 */}
     {/* 카드 줄이 위 소제목 칸과 가로 폭이 똑같아서 딱 붙어 보인다는 피드백(2026-12-24) —
         양옆에 살짝 여백을 줘서 소제목보다 안쪽에 들어와 보이게 함 */}
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, px: 1 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        // fullRow 카드(내측/보어 측정(60) 세부 분류, 사진 있는 카드)는 칸 사이 간격을 조금 더 넓게
+        // — 2026-12-28 피드백. 그 외(나사게이지·SK 핀/링/한계 게이지)는 기존 간격 그대로
+        gap: block.items.some((item) => item.fullRow) ? 1.5 : 1,
+        minWidth: 0,
+        px: 1,
+      }}
+    >
       {groupItemRows(block.items).map((row, rowIndex) => (
         // 'M 플러그'·'M 링' 두 카드가 거의 붙어 있어 보여서(2026-12-24 피드백) 간격을 넓힘 —
         // 단 'M(ISO)'처럼 분류 이름이 긴 카드는 간격(16px)+안쪽 패딩까지 합치면 글자가 들어갈
@@ -586,17 +739,21 @@ const Level2GroupBlock = ({ block, renderCard }) => (
       ))}
     </Box>
   </Box>
-)
+  )
+}
 
 // columns: buildLevel2Columns가 만든 [{ key, blocks: [{ label, items }] }]. 칸(열)은 columnGroup(없으면
 // groupLabel) 기준으로 나뉘고, 한 칸 안에서는 소제목(label)이 다른 블록이라도 위아래로 쌓임 —
 // 유니파이-MIL을 유니파이-ANSI 옆이 아니라 밑에 쌓아 달라는 피드백(2026-12-24)으로 groups 대신 columns 사용
-const Level2GroupColumns = ({ columns, renderCard }) => (
+// edgeToEdge: 내측/보어 측정(60)은 칸 양 끝(홀 테스터(468)·보어 게이지(511))이 위 제목줄의 회색 선과
+// 같은 선에서 시작·끝나야 한다는 피드백(2026-12-28)으로 좌우 패딩을 뺌. 나사게이지(b0)·SK 핀/링/한계
+// 게이지(c0)는 기존 좌우 여백을 그대로 둠(이미 승인된 디자인이라 영향 안 주려고 둘만 분기)
+const Level2GroupColumns = ({ columns, renderCard, edgeToEdge = false }) => (
   <Box
     sx={{
       // 소제목 줄(미터·관용 데이퍼 등)을 위로 살짝 당김(위쪽 여백만 줄임) — 2026-12-24 피드백
       pt: { xs: 0.5, md: 0.75 },
-      px: { xs: 1.5, md: 2 },
+      px: edgeToEdge ? 0 : { xs: 1.5, md: 2 },
       pb: { xs: 1.5, md: 2 },
       display: 'grid',
       // minmax(0, 1fr): 카드 안 코드 글자가 길어서(관용 평행의 'NPSM'/'NPSF' 등) 칸이 밀리는 일 없이
@@ -847,6 +1004,26 @@ const CategoryGroupPage = () => {
     [allProducts],
   )
 
+  // fullRow 카드(내측/보어 측정(60) 세부 분류)에 사장님 레퍼런스처럼 전체 측정범위(예: '6~300mm')를
+  // 보여주기 위해, 2차 분류별로 상품을 묶어 둠 — 2026-12-28 피드백
+  const productsByItem = useMemo(
+    () =>
+      allProducts.reduce((acc, product) => {
+        if (!product.sourceItemId) return acc
+        acc[product.sourceItemId] = acc[product.sourceItemId] || []
+        acc[product.sourceItemId].push(product)
+        return acc
+      }, {}),
+    [allProducts],
+  )
+  const rangeByItem = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(productsByItem).map(([id, products]) => [id, getRangeText(products)]),
+      ),
+    [productsByItem],
+  )
+
   usePageTitle(`${level1?.name ?? '분류'} | DMNS 덕명눈솔`)
 
   if (!level1) return <Navigate to="/" replace />
@@ -872,6 +1049,11 @@ const CategoryGroupPage = () => {
 
         {level2List.length > 0 ? (
           (() => {
+            // 소제목(groupLabel)으로 묶인 표 배치(Level2GroupColumns)는 칸 폭이 좁아서, 사진이 큰
+            // IconGridCard 대신 항상 얇은 Level2Card를 씀 — 내측/보어 측정(60)처럼 사진 그리드로 쓰던
+            // 1차 분류(ICON_SOURCE_IDS)에 나중에 소제목 묶음 2차 분류를 섞어 넣을 때를 위한 처리
+            // (2026-12-28, 내측/보어 측정 재구성 때 카드가 다 찌그러져 보이는 문제로 추가)
+            const isGroupedLayout = level2List.some((item) => item.groupLabel)
             const renderCard = (item, familyWidth) => {
               // 짝 자리를 맞추려고 넣은 완전히 빈 칸(헬리코일 '링' 자리 등) — 테두리도 글자도 없이
               // 그냥 비워 둠 — 2026-12-24 피드백
@@ -906,7 +1088,7 @@ const CategoryGroupPage = () => {
                   />
                 )
               }
-              const Card = ICON_SOURCE_IDS.has(sourceId) ? IconGridCard : Level2Card
+              const Card = !isGroupedLayout && ICON_SOURCE_IDS.has(sourceId) ? IconGridCard : Level2Card
               return (
                 <Card
                   item={item}
@@ -915,6 +1097,7 @@ const CategoryGroupPage = () => {
                     DEDUPE_WORD_BY_SOURCE_ID[sourceId] ? stripDuplicateWord(item.name, DEDUPE_WORD_BY_SOURCE_ID[sourceId]) : item.name
                   }
                   codes={codesByItem[item.id] ?? []}
+                  range={rangeByItem[item.id]}
                   showImage={!LEVEL2_IMAGE_HIDDEN_SOURCE_IDS.has(sourceId)}
                   showMeta={!LEVEL2_META_HIDDEN_SOURCE_IDS.has(sourceId)}
                 />
@@ -925,7 +1108,7 @@ const CategoryGroupPage = () => {
             // 카테고리 예시.png)의 표 배치로, 나머지는 기존 5열 그리드로 보여줌
             if (level2List.some((item) => item.groupLabel)) {
               const columns = buildLevel2Columns(level2List)
-              return <Level2GroupColumns columns={columns} renderCard={renderCard} />
+              return <Level2GroupColumns columns={columns} renderCard={renderCard} edgeToEdge={sourceId === '60'} />
             }
 
             return (

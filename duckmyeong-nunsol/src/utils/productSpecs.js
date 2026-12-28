@@ -10,3 +10,25 @@ const WATERPROOF_PATTERN = /IP\d{2}/i
 export const hasWaterproof = (resolution, feature, name) =>
   WATERPROOF_PATTERN.test(`${resolution ?? ''} ${feature ?? ''}`) || name.includes('방수') || name.includes('고정도')
 export const hasOutput = (resolution, feature, name) => /SPC/i.test(`${resolution ?? ''} ${feature ?? ''}`) || name.includes('출력')
+
+// 여러 상품을 묶은 카드(내측/보어 측정(60) 세부 분류 등)에서, '규격' 값들을 다 모아 전체 측정범위
+// 하나로 보여줌(예: 6-8mm~275-300mm인 상품들 → '6~300mm') — 사장님 레퍼런스처럼 2026-12-28 피드백.
+// '마스터링·셋팅 링(177)'처럼 범위가 아니라 낱값(⌀1.00, 1mm 등)만 있는 분류도 있어서, 그런 값은 낱값
+// 하나를 최소·최대 양쪽에 다 반영함(예: ⌀1.00~⌀200.00인 상품들 → '1~200mm')
+const RANGE_PATTERN = /^[^\d]*([\d.]+)\s*(?:-\s*([\d.]+))?\s*([a-zA-Z]*)$/
+export const getRangeText = (products) => {
+  let min = null
+  let max = null
+  let unit = ''
+  products.forEach((product) => {
+    const value = findSpec(product.allSpecs ?? product.specs, ['규격', '측정범위'])
+    const match = RANGE_PATTERN.exec(value)
+    if (!match) return
+    const low = Number(match[1])
+    const high = match[2] ? Number(match[2]) : low
+    if (min === null || low < min) min = low
+    if (max === null || high > max) max = high
+    if (match[3]) unit = match[3]
+  })
+  return min !== null ? `${min}~${max}${unit || 'mm'}` : null
+}
