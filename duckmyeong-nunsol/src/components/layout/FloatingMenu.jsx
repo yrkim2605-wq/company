@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { Badge, Box, Button, ButtonBase, Divider, IconButton, Paper, Popover, Typography, useMediaQuery } from '@mui/material'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined'
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined'
-import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
 import kakaoTalkIcon from '../../assets/brand/kakaotalk.webp'
 import blogIcon from '../../assets/brand/blog.png'
 import channelTalkIcon from '../../assets/brand/channeltalk.png'
@@ -16,7 +14,6 @@ import HeadsetMicIcon from '@mui/icons-material/HeadsetMic'
 import CloseIcon from '@mui/icons-material/Close'
 import { COMPANY_INFO } from '../../constants/siteData'
 import useShop from '../../hooks/useShop'
-import useNavAction from '../../hooks/useNavAction'
 
 const SCROLL_SHOW_POSITION = 300
 
@@ -24,8 +21,6 @@ const SCROLL_SHOW_POSITION = 300
 const WORK_MENUS = [
   { id: 'cart', label: '장바구니', Icon: ShoppingCartOutlinedIcon },
   { id: 'quote', label: '온라인견적', Icon: RequestQuoteOutlinedIcon },
-  { id: 'order', label: '주문/배송', Icon: LocalShippingOutlinedIcon },
-  { id: 'my', label: 'MY', Icon: AccountCircleOutlinedIcon },
 ]
 
 // 본문(1360px) 양옆에 메뉴가 들어갈 여유가 있는 폭 (이보다 좁으면 상품 카드를 가리므로 접어 둠)
@@ -51,13 +46,10 @@ const FloatingMenu = () => {
   const [panel, setPanel] = useState({ id: null, anchorEl: null })
   const { notify, cartCount, quoteCount, openCart } = useShop()
   const navigate = useNavigate()
-  const handleNavAction = useNavAction()
-
   // 업무기능 메뉴 누르기: 좁은 화면에서는 동작 후 메뉴를 접어서 화면을 가리지 않게 함
   const handleWorkMenu = (id) => {
     if (id === 'cart') openCart()
     else if (id === 'quote') navigate('/quote')
-    else handleNavAction({ id, action: { type: 'soon' } }) // 주문/배송, MY는 아직 준비 중
     setIsOpen(false)
   }
 

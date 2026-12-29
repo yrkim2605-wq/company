@@ -83,7 +83,7 @@ export const CATEGORIES = [
   // detailPath가 있으면 누를 때 상품 목록 대신 그 상세 페이지로 이동
   { id: 'micrometer', name: '외측마이크로미터', listId: '40', image: micrometer, detailPath: '/product/293-100-20' },
   { id: 'indicator', name: '인디게이터측정', listId: '50', image: indicator },
-  { id: 'bore', name: '내측/보어측정', listId: '60', image: bore },
+  { id: 'bore', name: '내측/내경 마이크로미터류', listId: '60', image: bore },
   { id: 'height', name: '높이/깊이측정', listId: '70', image: height },
   { id: 'reference', name: '기준/규범측정', listId: '90', image: reference },
 ]
@@ -225,7 +225,8 @@ export const COMPANY_INFO = {
   tel: '1644-9879',
   officeTel: '051-714-0949',
   officeTel2: '02-898-2003',
-  fax: '051-775-9622',
+  fax: '051-775-9622', // officeTel(051-714-0949)과 짝
+  fax2: '02-6112-7806', // officeTel2(02-898-2003)과 짝 — 2026-12-29 추가
   hours: '평일 09:00 ~ 18:00',
   holiday: '일요일 및 공휴일은 휴무',
   delivery: '배송마감 오후 4시 (주말 및 공휴일 휴무)',

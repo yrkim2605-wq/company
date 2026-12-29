@@ -24,7 +24,7 @@ export const MEGA_MENU_CATEGORIES = [
   { id: 'caliper', sourceId: '30', name: '캘리퍼스 측정', brands: ['mitutoyo'], categoryId: 'caliper' },
   { id: 'micrometer', sourceId: '40', name: '외측 마이크로미터', brands: ['mitutoyo'], categoryId: 'micrometer' },
   { id: 'indicator', sourceId: '50', name: '인디게이터 측정', brands: ['mitutoyo'], categoryId: 'indicator' },
-  { id: 'bore', sourceId: '60', name: '내측/보어 측정', brands: ['mitutoyo'], categoryId: 'bore' },
+  { id: 'bore', sourceId: '60', name: '내측/내경 마이크로미터류', brands: ['mitutoyo'], categoryId: 'bore' },
   { id: 'height', sourceId: '70', name: '높이/깊이 측정', brands: ['mitutoyo'], categoryId: 'height' },
   { id: 'sensor', sourceId: '80', name: '정밀센서 측정', brands: ['mitutoyo'] },
   { id: 'reference', sourceId: '90', name: '기준/규범 측정', brands: ['mitutoyo'], categoryId: 'reference' },
