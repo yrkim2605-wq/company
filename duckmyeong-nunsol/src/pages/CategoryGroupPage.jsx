@@ -208,7 +208,9 @@ const IMAGE_ZOOM_OVERRIDE = {
   // 찍어서 상자 내용물이 끝나는 지점·상품코드 글자가 시작하는 지점을 다시 재서 위치·크기를 맞춤
   '6060-headset': { size: '156%', position: 'center 40%' },
   '6060-headsep': { size: '162%', position: 'center 39%' },
-  '6090-headset': { size: '150%', position: 'center' },
+  // 칸을 양옆으로 넓혀 사진을 키웠더니 오른쪽 텍스트 칸이 좁아져 글자가 작아 보인다는
+  // 피드백(2026-12-29)으로, 칸은 원래 정사각형으로 되돌리고 사진만 20% 축소(150%→120%)
+  '6090-headset': { size: '145%', position: 'center' },
   '6090-headsep': { size: '140%', position: 'center' },
   '6070-eco-set': { size: '150%', position: 'center' },
   // 세로로 돌린 디지매틱(468-161-vert) 사진은 세워진 공구가 사진 위아래 거의 끝까지 차 있어서,
@@ -682,11 +684,12 @@ const groupItemRows = (items) => {
 
 // 소제목(그룹) 하나를 그 밑의 카드들과 함께 보여줌. 한 칸(열) 안에 소제목이 여러 개 쌓일 수 있어서
 // (유니파이-ANSI 밑에 유니파이-MIL처럼, columnGroup이 같은 경우) Level2GroupColumns에서 블록 단위로 씀
-const Level2GroupBlock = ({ block, renderCard }) => {
+const Level2GroupBlock = ({ block, renderCard, forceLight = false }) => {
   // 내측/보어 측정(60) 소제목 칸: 배경이 너무 진하다는 사장님 피드백(2026-12-28)으로 밝은 슬레이트
   // 회색(그래도 진하다고 해서 한 번 더 연하게)으로 바꿈 — 배경이 밝아져서 흰 글자 대신 얇은 검은
-  // 글자로 바꿔 달라는 피드백까지 반영. 나사게이지·SK 핀/링/한계 게이지는 기존 진한 남색·흰 글자 그대로 둠
-  const isLight = block.items.some((item) => item.fullRow || item.isPlaceholder)
+  // 글자로 바꿔 달라는 피드백까지 반영. 나사게이지(SHS, b0)·SK 핀/링/한계 게이지(c0)도 같은
+  // 밝은 회색으로 통일해 달라는 피드백(2026-12-29)으로 forceLight 추가(그 전엔 진한 남색·흰 글자였음)
+  const isLight = forceLight || block.items.some((item) => item.fullRow || item.isPlaceholder)
   return (
   <Box sx={{ minWidth: 0 }}>
     {/* 소제목 칸 너비가 글자 길이에 맞춰 제각각이라(2026-12-24 피드백, 카드 가로 길이와 안 맞음)
@@ -748,7 +751,7 @@ const Level2GroupBlock = ({ block, renderCard }) => {
 // edgeToEdge: 내측/보어 측정(60)은 칸 양 끝(홀 테스터(468)·보어 게이지(511))이 위 제목줄의 회색 선과
 // 같은 선에서 시작·끝나야 한다는 피드백(2026-12-28)으로 좌우 패딩을 뺌. 나사게이지(b0)·SK 핀/링/한계
 // 게이지(c0)는 기존 좌우 여백을 그대로 둠(이미 승인된 디자인이라 영향 안 주려고 둘만 분기)
-const Level2GroupColumns = ({ columns, renderCard, edgeToEdge = false }) => (
+const Level2GroupColumns = ({ columns, renderCard, edgeToEdge = false, forceLight = false }) => (
   <Box
     sx={{
       // 소제목 줄(미터·관용 데이퍼 등)을 위로 살짝 당김(위쪽 여백만 줄임) — 2026-12-24 피드백
@@ -769,7 +772,7 @@ const Level2GroupColumns = ({ columns, renderCard, edgeToEdge = false }) => (
     {columns.map((column, index) => (
       <Box key={column.key ?? index} sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
         {column.blocks.map((block, blockIndex) => (
-          <Level2GroupBlock key={block.label ?? blockIndex} block={block} renderCard={renderCard} />
+          <Level2GroupBlock key={block.label ?? blockIndex} block={block} renderCard={renderCard} forceLight={forceLight} />
         ))}
       </Box>
     ))}
@@ -1108,7 +1111,7 @@ const CategoryGroupPage = () => {
             // 카테고리 예시.png)의 표 배치로, 나머지는 기존 5열 그리드로 보여줌
             if (level2List.some((item) => item.groupLabel)) {
               const columns = buildLevel2Columns(level2List)
-              return <Level2GroupColumns columns={columns} renderCard={renderCard} edgeToEdge={sourceId === '60'} />
+              return <Level2GroupColumns columns={columns} renderCard={renderCard} edgeToEdge={sourceId === '60'} forceLight={sourceId === 'b0' || sourceId === 'c0'} />
             }
 
             return (
